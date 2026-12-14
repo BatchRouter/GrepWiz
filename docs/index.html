@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="assets/grepwiz.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/product.css">
+  <!-- wiz:assets -->
+  <link rel="stylesheet" href="./assets/wiz-shell.css">
+  <!-- /wiz:assets -->
+  <!-- wiz:seo -->
+  <title>GrepWiz | Search File Contents</title>
+  <meta name="description" content="Find text and regular expressions across files, include nearby lines and preview substitutions from a terminal.">
+  <link rel="canonical" href="https://batchrouter.github.io/GrepWiz/">
+  <meta name="robots" content="max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GrepWiz">
+  <meta property="og:title" content="GrepWiz | Search File Contents">
+  <meta property="og:description" content="Find text and regular expressions across files, include nearby lines and preview substitutions from a terminal.">
+  <meta property="og:url" content="https://batchrouter.github.io/GrepWiz/">
+  <meta property="og:image" content="https://batchrouter.github.io/GrepWiz/assets/social-card.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="GrepWiz searches file contents from the terminal.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="GrepWiz | Search File Contents">
+  <meta name="twitter:description" content="Find text and regular expressions across files, include nearby lines and preview substitutions from a terminal.">
+  <meta name="twitter:image" content="https://batchrouter.github.io/GrepWiz/assets/social-card.png">
+  <meta name="twitter:image:alt" content="GrepWiz searches file contents from the terminal.">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "url": "https://batchrouter.github.io/GrepWiz/",
+    "description": "Find text and regular expressions across files, include nearby lines and preview substitutions from a terminal.",
+    "publisher": {
+      "@type": "Organization",
+      "name": "BatchRouter",
+      "url": "https://batchrouter.com/"
+    },
+    "name": "GrepWiz",
+    "image": "https://batchrouter.github.io/GrepWiz/assets/social-card.png",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": [
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
+    "offers": {
+      "@type": "Offer",
+      "price": 0
+    }
+  }
+  </script>
+  <!-- /wiz:seo -->
+</head>
+<body data-wiz-product="grepwiz">
+<!-- wiz:header -->
+<header class="wiz-chrome wiz-header" data-wiz-product="grepwiz">
+  <a class="wiz-skip" href="#main">Skip to content</a>
+  <nav class="wiz-frame wiz-nav" aria-label="Main navigation">
+    <a class="wiz-brand" href="./">
+      <img src="./assets/grepwiz.svg" width="32" height="32" alt="">
+      <span>GrepWiz</span>
+    </a>
+    <div class="wiz-nav-links">
+      <a href="https://batchrouter.github.io/StartWiz/#downloads">Wiz tools</a>
+      <a href="https://batchrouter.github.io/DocWiz/grepwiz/">Docs</a>
+      <a href="https://github.com/BatchRouter/GrepWiz">GitHub</a>
+      <a class="wiz-action" href="#install">Install</a>
+    </div>
+  </nav>
+</header>
+<!-- /wiz:header -->
+<main id="main" tabindex="-1">
+  <section class="hero" aria-labelledby="page-title">
+    <div class="frame hero-grid">
+      <div class="hero-copy">
+        <h1 id="page-title">Search inside files.</h1>
+        <p>Find matching text across a project, inspect nearby lines, and preview replacements. Search folders, individual files, or a piped stream.</p>
+        <div class="actions">
+          <a class="button button-primary" href="#install">Install GrepWiz</a>
+          <a class="button" href="#usage">See commands</a>
+        </div>
+      </div>
+      <figure class="terminal" aria-label="GrepWiz finds an error and shows the previous and following log lines">
+        <figcaption>Log search with one line of context</figcaption>
+        <pre tabindex="0"><code><span class="prompt">$</span> grepwiz -F -C 1 &#x27;ERROR&#x27; logs
+logs/service.log-2-INFO request started
+logs/service.log:3:ERROR request timed out
+logs/service.log-4-INFO retry queued</code></pre>
+      </figure>
+    </div>
+  </section>
+  <div class="frame">
+    <section class="section" id="usage" aria-labelledby="usage-title">
+      <h2 id="usage-title">Find and inspect text</h2>
+      <div class="example-grid">
+        <article class="example">
+          <h3>Search a source tree</h3>
+          <p>Return structured matches from Rust files. Line numbers and byte ranges identify each match.</p>
+          <pre tabindex="0"><code>grepwiz --json -g &#x27;*.rs&#x27; &#x27;fn\s+main&#x27; src</code></pre>
+        </article>
+        <article class="example">
+          <h3>Preview replacements</h3>
+          <p>Inspect the rewritten line before deciding how to edit the file.</p>
+          <pre tabindex="0"><code>grepwiz -F --replace &#x27;WARN&#x27; &#x27;ERROR&#x27; logs</code></pre>
+        </article>
+      </div>
+      <p><a href="https://batchrouter.github.io/DocWiz/grepwiz/">GrepWiz command reference</a></p>
+    </section>
+    <section class="section" aria-labelledby="feature-title">
+      <h2 id="feature-title">Control the search scope</h2>
+      <div class="feature-grid">
+        <article class="feature">
+          <h3>Literal text or regex</h3>
+          <p>Use -F for literal matching or search with the Rust regex engine. Add -C to see surrounding lines.</p>
+        </article>
+        <article class="feature">
+          <h3>Parallel directory search</h3>
+          <p>Walk directories with up to eight workers by default. Git and ignore rules help skip generated files.</p>
+        </article>
+        <article class="feature">
+          <h3>JSON Lines</h3>
+          <p>Read one object per match, context line or search error. Use --max-matches for bounded searches.</p>
+        </article>
+      </div>
+    </section>
+    <section class="section" id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install GrepWiz</h2>
+      <p>GrepWiz v0.1.0 provides portable builds for Windows, macOS and Linux. The installers verify the release archive against the SHA-256 manifest.</p>
+      <div class="install-grid">
+        <article class="install-card">
+          <h3>Windows x64</h3>
+          <p>Run in 64-bit PowerShell.</p>
+          <pre tabindex="0"><code>Invoke-WebRequest https://batchrouter.github.io/GrepWiz/install.ps1 -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.1.0
+&amp; &quot;$env:LOCALAPPDATA\GrepWiz\grepwiz.exe&quot; --version</code></pre>
+        </article>
+        <article class="install-card">
+          <h3>macOS and Linux</h3>
+          <p>Run in a POSIX shell with curl. macOS supports Intel and Apple Silicon. Linux packages target x86-64 with glibc.</p>
+          <pre tabindex="0"><code>curl -fsSLo install.sh https://batchrouter.github.io/GrepWiz/install.sh
+sh ./install.sh v0.1.0
+&quot;${XDG_BIN_HOME:-$HOME/.local/bin}/grepwiz&quot; --version</code></pre>
+        </article>
+      </div>
+      <p>Add <code>%LOCALAPPDATA%\GrepWiz</code> on Windows or <code>${XDG_BIN_HOME:-$HOME/.local/bin}</code> on macOS and Linux to your <code>PATH</code> to use <code>grepwiz</code> by name.</p>
+      <h3 class="notes">Portable archives</h3>
+      <ul class="downloads" role="list">
+        <li><a href="https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/grepwiz-0.1.0-x86_64-pc-windows-msvc.zip">Windows x64 ZIP</a></li>
+        <li><a href="https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/grepwiz-0.1.0-x86_64-apple-darwin.tar.gz">macOS Intel tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/grepwiz-0.1.0-aarch64-apple-darwin.tar.gz">macOS Apple Silicon tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/grepwiz-0.1.0-x86_64-unknown-linux-gnu.tar.gz">Linux x64 tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/SHA256SUMS">SHA256SUMS</a></li>
+      </ul>
+      <p>Extract an archive to run <code>grepwiz</code> directly, or <a href="https://github.com/BatchRouter/GrepWiz#build-from-source">build GrepWiz from source</a>.</p>
+    </section>
+    <section class="section" id="benchmarks" aria-labelledby="benchmarks-title">
+      <h2 id="benchmarks-title">Directory and single-file timings</h2>
+      <p>GrepWiz, ripgrep and GNU grep found the same 256 matching lines in each 128 MiB ASCII log workload.</p>
+      <div class="study">
+        <figure class="chart">
+          <img src="assets/search-timings.png" alt="Grouped horizontal bars show the median elapsed milliseconds for GrepWiz, ripgrep and GNU grep in four workloads. The adjacent table gives exact values." loading="lazy">
+          <figcaption>Median elapsed time in milliseconds across nine warm runs. Shorter bars indicate faster elapsed time.</figcaption>
+        </figure>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Benchmark measurements">
+          <table>
+            <caption>Median time in milliseconds</caption>
+            <thead><tr><th scope="col">Workload</th><th scope="col" class="num">GrepWiz</th><th scope="col" class="num">ripgrep</th><th scope="col" class="num">GNU grep</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Single file, literal</th><td class="num">119.66</td><td class="num">176.67</td><td class="num">62.33</td></tr>
+              <tr><th scope="row">Single file, regex</th><td class="num">116.92</td><td class="num">177.76</td><td class="num">68.53</td></tr>
+              <tr><th scope="row">Directory, literal</th><td class="num">54.36</td><td class="num">63.56</td><td class="num">202.24</td></tr>
+              <tr><th scope="row">Directory, regex</th><td class="num">77.95</td><td class="num">85.06</td><td class="num">195.55</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p>GrepWiz had the lowest median on the directory workload. GNU grep led on the single file. The tests used GrepWiz 0.1.0, ripgrep 15.2.0 and GNU grep 3.0 on Windows 11 with a Ryzen 5 3600 and an NVMe SSD.</p>
+      <p class="notes"><a href="https://github.com/BatchRouter/GrepWiz/blob/main/benchmarks/README.md">Method and reproduction</a> <a href="https://github.com/BatchRouter/GrepWiz/blob/main/benchmarks/windows-ryzen-3600.json">Raw samples</a></p>
+    </section>
+  </div>
+</main>
+<!-- wiz:footer -->
+<footer class="wiz-chrome wiz-footer" data-wiz-product="grepwiz">
+  <div class="wiz-frame wiz-footer-inner">
+    <div class="wiz-footer-identity">
+      <a class="wiz-footer-home" href="https://batchrouter.github.io/StartWiz/#downloads">Wiz tools</a>
+      <p>Made by <a href="https://batchrouter.com">BatchRouter</a></p>
+    </div>
+    <div class="wiz-footer-nav">
+      <nav aria-label="Wiz projects">
+        <ul class="wiz-footer-list" role="list">
+          <li><a href="https://batchrouter.github.io/StartWiz/">StartWiz</a></li>
+          <li><a href="https://batchrouter.github.io/SpaceWiz/">SpaceWiz</a></li>
+          <li><a href="https://batchrouter.github.io/SearchWiz/">SearchWiz</a></li>
+          <li><a href="https://batchrouter.github.io/CopyWiz/">CopyWiz</a></li>
+          <li><a href="https://batchrouter.github.io/ZipWiz/">ZipWiz</a></li>
+          <li><a href="https://batchrouter.github.io/McpWiz/">McpWiz</a></li>
+          <li><a href="https://batchrouter.github.io/CoreWiz/">CoreWiz</a></li>
+          <li><a href="https://batchrouter.github.io/DiskWiz/">DiskWiz</a></li>
+          <li><a href="https://batchrouter.github.io/ApiWiz/">ApiWiz</a></li>
+          <li><a href="https://batchrouter.github.io/GrepWiz/" aria-current="page">GrepWiz</a></li>
+          <li><a href="https://batchrouter.github.io/HashWiz/">HashWiz</a></li>
+          <li><a href="https://batchrouter.github.io/WatchWiz/">WatchWiz</a></li>
+          <li><a href="https://batchrouter.github.io/BenchWiz/">BenchWiz</a></li>
+          <li><a href="https://batchrouter.github.io/DocWiz/">DocWiz</a></li>
+        </ul>
+      </nav>
+      <nav class="wiz-project-links" aria-label="Project links">
+        <ul class="wiz-footer-list" role="list">
+          <li><a href="https://github.com/BatchRouter/GrepWiz">Source</a></li>
+          <li><a href="https://github.com/BatchRouter/GrepWiz/issues">Report an issue</a></li>
+          <li><a href="https://github.com/BatchRouter/GrepWiz/blob/main/LICENSE">License</a></li>
+          <li><a href="./sitemap.xml">Sitemap</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</footer>
+<!-- /wiz:footer -->
+</body>
+</html>
