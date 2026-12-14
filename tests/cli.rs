@@ -261,15 +261,40 @@ fn null_stdin_defaults_to_the_current_directory() {
 
 #[cfg(unix)]
 #[test]
-fn traversal_skips_symlinks_and_reports_non_unicode_paths() {
-    use std::ffi::OsStr;
-    use std::os::unix::ffi::OsStrExt;
+fn traversal_skips_symlinks_and_refuses_explicit_symlink_directories() {
     use std::os::unix::fs::symlink;
 
     let fixture = tempdir().unwrap();
     let outside = tempdir().unwrap();
     fs::write(outside.path().join("outside.txt"), "hello\n").unwrap();
     symlink(outside.path(), fixture.path().join("outside")).unwrap();
+    fs::write(fixture.path().join("inside.txt"), "hello\n").unwrap();
+    let output = grep()
+        .args(["--json", "hello"])
+        .arg(fixture.path())
+        .output()
+        .unwrap();
+    let records = json(&output);
+    assert_eq!(records.len(), 1);
+    assert!(path_ends(&records[0], "inside.txt"));
+
+    let output = grep()
+        .args(["--json", "hello"])
+        .arg(fixture.path().join("outside/"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(json(&output)[0]["type"], "error");
+}
+
+// The standard macOS filesystem rejects invalid UTF-8 filenames at creation.
+#[cfg(all(unix, not(target_os = "macos")))]
+#[test]
+fn traversal_reports_non_unicode_paths() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let fixture = tempdir().unwrap();
     fs::write(
         fixture.path().join(OsStr::from_bytes(b"nonutf-\xFF")),
         "hello\n",
@@ -284,12 +309,4 @@ fn traversal_skips_symlinks_and_reports_non_unicode_paths() {
     assert_eq!(records.len(), 1);
     assert_eq!(records[0]["path_encoding"], "unix-bytes");
     assert!(records[0]["path_bytes_base64"].is_string());
-
-    let output = grep()
-        .args(["--json", "hello"])
-        .arg(fixture.path().join("outside/"))
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(json(&output)[0]["type"], "error");
 }

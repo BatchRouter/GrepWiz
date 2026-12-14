@@ -1,7 +1,8 @@
-<h1 align="center">GrepWiz</h1>
+<h1 align="center"><img src="docs/assets/grepwiz.svg" width="48" height="48" alt=""><br>GrepWiz</h1>
 <p align="center">Search inside files and streams. Preview text replacements and send structured matches to scripts and agents.</p>
 <p align="center">
-  <a href="https://batchrouter.github.io/DocWiz/grepwiz/">GrepWiz documentation</a>
+  <a href="https://batchrouter.github.io/GrepWiz/">Product site</a>
+  · <a href="https://batchrouter.github.io/DocWiz/grepwiz/">GrepWiz documentation</a>
   · <a href="https://github.com/BatchRouter/GrepWiz/releases">Downloads</a>
   · <a href="https://batchrouter.com">BatchRouter</a>
 </p>
@@ -10,27 +11,29 @@
 
 ## Install
 
-The release scripts download the package for your operating system and verify its SHA-256 checksum. Use the `v0.1.0` release links when the release is available.
+The installers download the v0.1.0 portable package and verify its SHA-256 checksum. Use the [release page](https://github.com/BatchRouter/GrepWiz/releases/tag/v0.1.0) for release notes and packaged assets.
 
-**Windows PowerShell**
+**Windows x64, 64-bit PowerShell**
 
 ```powershell
-Invoke-WebRequest https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/install.ps1 -OutFile install.ps1
+Invoke-WebRequest https://batchrouter.github.io/GrepWiz/install.ps1 -OutFile install.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.1.0
 & "$env:LOCALAPPDATA\GrepWiz\grepwiz.exe" --version
 ```
 
-Add `%LOCALAPPDATA%\GrepWiz` to `PATH` to run `grepwiz` from any terminal.
-
-**macOS and Linux terminal**
+**macOS Intel or Apple Silicon and Linux x64, POSIX shell and curl**
 
 ```sh
-curl -fsSLo install.sh https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/install.sh
+curl -fsSLo install.sh https://batchrouter.github.io/GrepWiz/install.sh
 sh ./install.sh v0.1.0
 "${XDG_BIN_HOME:-$HOME/.local/bin}/grepwiz" --version
 ```
 
-Add `${XDG_BIN_HOME:-$HOME/.local/bin}` to `PATH` if your shell needs it. Releases target Windows x64, Linux x64, and both Intel and Apple Silicon macOS.
+Add `%LOCALAPPDATA%\GrepWiz` on Windows or `${XDG_BIN_HOME:-$HOME/.local/bin}` on macOS and Linux to `PATH` to run `grepwiz` by name. With Rust installed, run `cargo install --locked --path .` from a checkout to install into Cargo's binary directory.
+
+**Portable downloads**
+
+[Windows x64 ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/grepwiz-0.1.0-x86_64-pc-windows-msvc.zip) · [macOS Intel tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/grepwiz-0.1.0-x86_64-apple-darwin.tar.gz) · [macOS Apple Silicon tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/grepwiz-0.1.0-aarch64-apple-darwin.tar.gz) · [Linux x64 tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/grepwiz-0.1.0-x86_64-unknown-linux-gnu.tar.gz) · [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.0/SHA256SUMS)
 
 ## Quick start
 
@@ -84,6 +87,8 @@ Use `--json` for one complete JSON object per line. The following example illust
 ## Research and benchmarks
 
 GrepWiz uses the same Rust search components as ripgrep for regex matching, buffered line search, and parallel traversal. It computes JSON ranges and replacement captures when requested. In the 128 MiB Windows comparison, GrepWiz took 54–78 ms on the directory workload and 117–120 ms on the single file. See the [benchmark method and results](benchmarks/README.md) for verified GNU grep and ripgrep comparisons on synthetic inputs.
+
+![Median elapsed times for literal and regex searches across three tools](docs/assets/search-timings.png)
 
 ## Build from source
 
