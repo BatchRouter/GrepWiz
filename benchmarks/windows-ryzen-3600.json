@@ -1,0 +1,304 @@
+{
+  "platform": "Windows-11-10.0.26200-SP0",
+  "machine": "AMD Ryzen 5 3600 (6 cores), 32 GiB RAM, NVMe SSD, Windows 11 Pro build 26200",
+  "logical_cpus": 12,
+  "versions": {
+    "grepwiz": "grepwiz 0.1.0",
+    "rg": "ripgrep 15.2.0",
+    "grep": "grep (GNU grep) 3.0"
+  },
+  "runs_per_tool_per_case": 9,
+  "metric": "Warm-cache subprocess wall time, stdout redirected to null",
+  "results": [
+    {
+      "case": "single-literal",
+      "bytes_searched": 134217728,
+      "matching_lines_verified_equal": 256,
+      "command_arguments": {
+        "grepwiz": [
+          "-F",
+          "--",
+          "synthetic marker",
+          "single.log"
+        ],
+        "rg": [
+          "--no-config",
+          "--color",
+          "never",
+          "--no-heading",
+          "--with-filename",
+          "--line-number",
+          "--crlf",
+          "-F",
+          "--",
+          "synthetic marker",
+          "single.log"
+        ],
+        "grep": [
+          "-Hn",
+          "-F",
+          "--",
+          "synthetic marker",
+          "single.log"
+        ]
+      },
+      "median_ms": {
+        "grepwiz": 119.655,
+        "rg": 176.671,
+        "grep": 62.326
+      },
+      "samples_ms": {
+        "grepwiz": [
+          114.384,
+          118.126,
+          149.313,
+          119.723,
+          146.901,
+          150.003,
+          115.288,
+          105.748,
+          119.655
+        ],
+        "rg": [
+          197.241,
+          171.997,
+          212.07,
+          205.251,
+          171.285,
+          167.058,
+          176.671,
+          181.459,
+          148.303
+        ],
+        "grep": [
+          62.158,
+          85.834,
+          53.73,
+          69.329,
+          88.892,
+          68.82,
+          62.326,
+          43.097,
+          52.306
+        ]
+      }
+    },
+    {
+      "case": "single-regex",
+      "bytes_searched": 134217728,
+      "matching_lines_verified_equal": 256,
+      "command_arguments": {
+        "grepwiz": [
+          "--",
+          "request_id=Q[0-9]{6} timeout *$",
+          "single.log"
+        ],
+        "rg": [
+          "--no-config",
+          "--color",
+          "never",
+          "--no-heading",
+          "--with-filename",
+          "--line-number",
+          "--crlf",
+          "--",
+          "request_id=Q[0-9]{6} timeout *$",
+          "single.log"
+        ],
+        "grep": [
+          "-Hn",
+          "-E",
+          "--",
+          "request_id=Q[0-9]{6} timeout *$",
+          "single.log"
+        ]
+      },
+      "median_ms": {
+        "grepwiz": 116.922,
+        "rg": 177.758,
+        "grep": 68.532
+      },
+      "samples_ms": {
+        "grepwiz": [
+          150.218,
+          114.989,
+          139.819,
+          120.819,
+          109.208,
+          121.533,
+          112.076,
+          116.922,
+          110.764
+        ],
+        "rg": [
+          177.758,
+          175.22,
+          179.431,
+          132.5,
+          138.919,
+          165.32,
+          201.477,
+          178.107,
+          192.992
+        ],
+        "grep": [
+          95.066,
+          72.744,
+          88.295,
+          93.318,
+          59.373,
+          52.068,
+          65.888,
+          68.532,
+          50.54
+        ]
+      }
+    },
+    {
+      "case": "tree-literal",
+      "bytes_searched": 134217728,
+      "matching_lines_verified_equal": 256,
+      "command_arguments": {
+        "grepwiz": [
+          "-F",
+          "--",
+          "synthetic marker",
+          "tree"
+        ],
+        "rg": [
+          "--no-config",
+          "--color",
+          "never",
+          "--no-heading",
+          "--with-filename",
+          "--line-number",
+          "--crlf",
+          "-F",
+          "--",
+          "synthetic marker",
+          "tree"
+        ],
+        "grep": [
+          "-Hn",
+          "-F",
+          "-r",
+          "--",
+          "synthetic marker",
+          "tree"
+        ]
+      },
+      "median_ms": {
+        "grepwiz": 54.364,
+        "rg": 63.561,
+        "grep": 202.241
+      },
+      "samples_ms": {
+        "grepwiz": [
+          49.355,
+          55.583,
+          49.228,
+          53.002,
+          63.937,
+          69.312,
+          54.127,
+          54.777,
+          54.364
+        ],
+        "rg": [
+          64.113,
+          73.24,
+          58.686,
+          54.229,
+          58.798,
+          67.94,
+          63.713,
+          52.841,
+          63.561
+        ],
+        "grep": [
+          175.704,
+          206.096,
+          209.731,
+          191.489,
+          194.181,
+          196.251,
+          209.121,
+          202.241,
+          211.178
+        ]
+      }
+    },
+    {
+      "case": "tree-regex",
+      "bytes_searched": 134217728,
+      "matching_lines_verified_equal": 256,
+      "command_arguments": {
+        "grepwiz": [
+          "--",
+          "request_id=Q[0-9]{6} timeout *$",
+          "tree"
+        ],
+        "rg": [
+          "--no-config",
+          "--color",
+          "never",
+          "--no-heading",
+          "--with-filename",
+          "--line-number",
+          "--crlf",
+          "--",
+          "request_id=Q[0-9]{6} timeout *$",
+          "tree"
+        ],
+        "grep": [
+          "-Hn",
+          "-E",
+          "-r",
+          "--",
+          "request_id=Q[0-9]{6} timeout *$",
+          "tree"
+        ]
+      },
+      "median_ms": {
+        "grepwiz": 77.947,
+        "rg": 85.055,
+        "grep": 195.546
+      },
+      "samples_ms": {
+        "grepwiz": [
+          93.95,
+          95.602,
+          63.417,
+          77.947,
+          47.156,
+          50.256,
+          101.419,
+          63.725,
+          94.879
+        ],
+        "rg": [
+          132.606,
+          133.193,
+          68.299,
+          54.924,
+          85.055,
+          72.927,
+          117.728,
+          96.449,
+          71.064
+        ],
+        "grep": [
+          254.402,
+          187.407,
+          273.147,
+          252.74,
+          215.957,
+          143.591,
+          195.546,
+          159.278,
+          161.809
+        ]
+      }
+    }
+  ]
+}

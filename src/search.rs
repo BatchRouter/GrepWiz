@@ -1,0 +1,324 @@
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::ops::Range;
+use std::path::Path;
+
+use grep_matcher::{Captures, Matcher};
+use grep_regex::{RegexCaptures, RegexMatcher};
+use grep_searcher::{Searcher, Sink, SinkContext, SinkMatch};
+use ignore::{DirEntry, WalkState};
+use same_file::Handle;
+use serde::Serialize;
+
+use crate::Args;
+use crate::output::{Output, RecordPath, display_bytes, json_line};
+
+const OUTPUT_CHUNK: usize = 64 * 1024;
+
+pub(crate) struct Worker<'a> {
+    matcher: RegexMatcher,
+    searcher: Searcher,
+    args: &'a Args,
+    output: &'a Output,
+    scratch: Scratch,
+}
+
+impl<'a> Worker<'a> {
+    pub(crate) fn new(
+        matcher: &RegexMatcher,
+        searcher: Searcher,
+        args: &'a Args,
+        output: &'a Output,
+    ) -> Self {
+        let captures = args
+            .replace
+            .as_ref()
+            .map(|_| matcher.new_captures().unwrap());
+        Self {
+            matcher: matcher.clone(),
+            searcher,
+            args,
+            output,
+            scratch: Scratch {
+                captures,
+                ..Scratch::default()
+            },
+        }
+    }
+
+    pub(crate) fn fork(&self) -> Self {
+        Self::new(&self.matcher, self.searcher.clone(), self.args, self.output)
+    }
+
+    pub(crate) fn explicit_file(&mut self, path: &Path, stdout: Option<&Handle>) {
+        let result = if let Some(stdout) = stdout {
+            File::open(path)
+                .and_then(Handle::from_file)
+                .and_then(|input| {
+                    if &input == stdout {
+                        return Err(io::Error::other("input is also the output file"));
+                    }
+                    self.reader(path, input.as_file(), false);
+                    Ok(())
+                })
+        } else {
+            self.file(path)
+        };
+        if let Err(error) = result {
+            self.output.error(Some(path), error);
+        }
+    }
+
+    pub(crate) fn reader(&mut self, path: &Path, reader: impl Read, stream: bool) {
+        let sink = LineSink::new(
+            path,
+            &self.matcher,
+            self.args,
+            self.output,
+            &mut self.scratch,
+            stream,
+        );
+        let result = self.searcher.search_reader(&self.matcher, reader, sink);
+        self.scratch.flush(self.output, stream);
+        if let Err(error) = result {
+            self.output.error(Some(path), error);
+        }
+    }
+
+    pub(crate) fn walk_entry(&mut self, entry: Result<DirEntry, ignore::Error>) -> WalkState {
+        if self.output.search_stopped() {
+            return WalkState::Quit;
+        }
+        match entry {
+            Ok(entry) => {
+                if let Some(error) = entry.error() {
+                    self.output.error(Some(entry.path()), error);
+                }
+                if entry.file_type().is_some_and(|kind| kind.is_file()) {
+                    if let Err(error) = self.file(entry.path()) {
+                        self.output.error(Some(entry.path()), error);
+                    }
+                }
+            }
+            Err(error) => self.output.error(error_path(&error), &error),
+        }
+        WalkState::Continue
+    }
+
+    fn file(&mut self, path: &Path) -> io::Result<()> {
+        let sink = LineSink::new(
+            path,
+            &self.matcher,
+            self.args,
+            self.output,
+            &mut self.scratch,
+            false,
+        );
+        let result = self.searcher.search_path(&self.matcher, path, sink);
+        self.scratch.flush(self.output, false);
+        result
+    }
+}
+
+fn error_path(error: &ignore::Error) -> Option<&Path> {
+    match error {
+        ignore::Error::WithPath { path, .. } => Some(path),
+        ignore::Error::Loop { child, .. } => Some(child),
+        ignore::Error::WithDepth { err, .. } | ignore::Error::WithLineNumber { err, .. } => {
+            error_path(err)
+        }
+        _ => None,
+    }
+}
+
+#[derive(Default)]
+struct Scratch {
+    buffer: Vec<u8>,
+    replacement: Vec<u8>,
+    ranges: Vec<Range<usize>>,
+    captures: Option<RegexCaptures>,
+}
+
+impl Scratch {
+    fn flush(&mut self, output: &Output, stream: bool) {
+        output.write(&self.buffer, stream);
+        self.buffer.clear();
+    }
+}
+
+struct LineSink<'a> {
+    path: &'a Path,
+    matcher: &'a RegexMatcher,
+    args: &'a Args,
+    output: &'a Output,
+    scratch: &'a mut Scratch,
+    stream: bool,
+    matched: bool,
+}
+
+impl<'a> LineSink<'a> {
+    fn new(
+        path: &'a Path,
+        matcher: &'a RegexMatcher,
+        args: &'a Args,
+        output: &'a Output,
+        scratch: &'a mut Scratch,
+        stream: bool,
+    ) -> Self {
+        Self {
+            path,
+            matcher,
+            args,
+            output,
+            scratch,
+            stream,
+            matched: false,
+        }
+    }
+
+    fn emit(&mut self, number: u64, bytes: &[u8], matched: bool) -> io::Result<bool> {
+        if self.output.search_stopped() {
+            return Ok(false);
+        }
+        let bytes = strip_terminator(bytes);
+        let scratch = &mut self.scratch;
+        scratch.ranges.clear();
+        scratch.replacement.clear();
+
+        let mut replacement = None;
+        if let Some(template) = self.args.replace.as_deref().filter(|_| matched) {
+            let captures = scratch
+                .captures
+                .as_mut()
+                .expect("replacement capture storage");
+            let ranges = &mut scratch.ranges;
+            self.matcher
+                .replace_with_captures(
+                    bytes,
+                    captures,
+                    &mut scratch.replacement,
+                    |captures, dst| {
+                        let m = captures.get(0).expect("overall match capture");
+                        ranges.push(m.start()..m.end());
+                        if self.args.literal {
+                            dst.extend_from_slice(template.as_bytes());
+                        } else {
+                            captures.interpolate(
+                                |name| self.matcher.capture_index(name),
+                                bytes,
+                                template.as_bytes(),
+                                dst,
+                            );
+                        }
+                        true
+                    },
+                )
+                .map_err(io::Error::other)?;
+            replacement = Some(scratch.replacement.as_slice());
+        } else if matched && self.args.json {
+            self.matcher
+                .find_iter(bytes, |m| {
+                    scratch.ranges.push(m.start()..m.end());
+                    true
+                })
+                .map_err(io::Error::other)?;
+        }
+
+        if self.args.json {
+            let (text, bytes_base64) = display_bytes(bytes);
+            let (replacement, replacement_bytes_base64) = replacement.map(display_bytes).unzip();
+            json_line(
+                &mut scratch.buffer,
+                &LineRecord {
+                    kind: if matched { "match" } else { "context" },
+                    path: RecordPath::new(Some(self.path)),
+                    line_number: number,
+                    text: &text,
+                    bytes_base64,
+                    submatches: matched.then_some(scratch.ranges.as_slice()),
+                    replacement: replacement.as_deref(),
+                    replacement_bytes_base64: replacement_bytes_base64.flatten(),
+                },
+            );
+        } else {
+            let sep = if matched { ':' } else { '-' };
+            let path = self.path.display();
+            writeln!(
+                scratch.buffer,
+                "{path}{sep}{number}{sep}{}",
+                String::from_utf8_lossy(bytes)
+            )?;
+            if let Some(replacement) = replacement {
+                writeln!(
+                    scratch.buffer,
+                    "{path}:{number} => {}",
+                    String::from_utf8_lossy(replacement)
+                )?;
+            }
+        }
+        if matched {
+            if !self.matched {
+                self.output.matched();
+                self.matched = true;
+            }
+            self.output.count_match();
+        }
+        if self.stream || scratch.buffer.len() >= OUTPUT_CHUNK {
+            scratch.flush(self.output, self.stream);
+        }
+        Ok(!self.output.search_stopped())
+    }
+}
+
+impl Sink for LineSink<'_> {
+    type Error = io::Error;
+
+    fn matched(&mut self, _: &Searcher, line: &SinkMatch<'_>) -> io::Result<bool> {
+        self.emit(
+            line.line_number().expect("line numbers enabled"),
+            line.bytes(),
+            true,
+        )
+    }
+
+    fn context(&mut self, _: &Searcher, line: &SinkContext<'_>) -> io::Result<bool> {
+        self.emit(
+            line.line_number().expect("line numbers enabled"),
+            line.bytes(),
+            false,
+        )
+    }
+
+    fn context_break(&mut self, _: &Searcher) -> io::Result<bool> {
+        if !self.args.json {
+            self.scratch.buffer.extend_from_slice(b"--\n");
+        }
+        Ok(!self.output.search_stopped())
+    }
+}
+
+fn strip_terminator(bytes: &[u8]) -> &[u8] {
+    if let Some(line) = bytes.strip_suffix(b"\n") {
+        line.strip_suffix(b"\r").unwrap_or(line)
+    } else {
+        bytes
+    }
+}
+
+#[derive(Serialize)]
+struct LineRecord<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    #[serde(flatten)]
+    path: RecordPath<'a>,
+    line_number: u64,
+    text: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bytes_base64: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    submatches: Option<&'a [Range<usize>]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replacement: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replacement_bytes_base64: Option<String>,
+}

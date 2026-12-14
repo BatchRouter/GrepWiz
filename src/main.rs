@@ -1,0 +1,188 @@
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::thread;
+
+use clap::{Parser, value_parser};
+use grep_matcher::LineTerminator;
+use grep_regex::RegexMatcherBuilder;
+use grep_searcher::{BinaryDetection, SearcherBuilder};
+use ignore::overrides::{Override, OverrideBuilder};
+use ignore::{WalkBuilder, WalkState};
+use same_file::Handle;
+
+mod output;
+mod search;
+
+use output::Output;
+use search::Worker;
+
+#[derive(Parser)]
+#[command(
+    version,
+    about,
+    after_help = "Exit codes: 0 match, 1 no match, 2 error."
+)]
+struct Args {
+    /// A Rust regular expression, or literal text with --literal
+    pattern: String,
+
+    /// Files and directories to search, or '-' for standard input
+    #[arg(value_name = "PATH")]
+    paths: Vec<PathBuf>,
+
+    /// Match the pattern as literal text
+    #[arg(short = 'F', long)]
+    literal: bool,
+
+    /// Ignore case when matching
+    #[arg(short = 'i', long)]
+    ignore_case: bool,
+
+    /// Show N lines before and after each match
+    #[arg(short = 'C', long, value_name = "N", default_value_t = 0)]
+    context: usize,
+
+    /// Show N lines before each match, overriding --context on this side
+    #[arg(short = 'B', long, value_name = "N")]
+    before_context: Option<usize>,
+
+    /// Show N lines after each match, overriding --context on this side
+    #[arg(short = 'A', long, value_name = "N")]
+    after_context: Option<usize>,
+
+    /// Include a glob or exclude it with '!'; repeat to combine globs
+    #[arg(short = 'g', long, value_name = "PATTERN")]
+    glob: Vec<String>,
+
+    /// Include hidden files and directories when walking
+    #[arg(long)]
+    hidden: bool,
+
+    /// Turn off ignore-file rules when walking
+    #[arg(long)]
+    no_ignore: bool,
+
+    /// Preview a replacement on matching lines; files are never modified
+    #[arg(long, value_name = "TEMPLATE", allow_hyphen_values = true)]
+    replace: Option<String>,
+
+    /// Emit one JSON object per line
+    #[arg(long)]
+    json: bool,
+
+    /// Stop after N matching lines across all inputs
+    #[arg(long, value_name = "N", value_parser = value_parser!(u64).range(1..))]
+    max_matches: Option<u64>,
+
+    /// Set traversal and search workers (1â€“256; default up to 8)
+    #[arg(long, value_name = "N", value_parser = value_parser!(u16).range(1..=256))]
+    threads: Option<u16>,
+}
+
+fn main() -> ExitCode {
+    let mut args = Args::parse();
+    let output = Output::new(args.json, args.max_matches);
+    if args.paths.is_empty() {
+        let default_path = if grep_cli::is_readable_stdin() {
+            "-"
+        } else {
+            "."
+        };
+        args.paths.push(default_path.into());
+    }
+    if let Err(error) = run(&args, &output) {
+        output.error(None, error);
+    }
+    output.finish()
+}
+
+fn run(args: &Args, output: &Output) -> Result<(), Box<dyn std::error::Error>> {
+    let matcher = RegexMatcherBuilder::new()
+        .case_insensitive(args.ignore_case)
+        .fixed_strings(args.literal)
+        .crlf(true)
+        .multi_line(true)
+        .ban_byte(Some(0))
+        .build(&args.pattern)?;
+    let searcher = SearcherBuilder::new()
+        .line_terminator(LineTerminator::crlf())
+        .binary_detection(BinaryDetection::quit(0))
+        .before_context(args.before_context.unwrap_or(args.context))
+        .after_context(args.after_context.unwrap_or(args.context))
+        .heap_limit(Some(64 * 1024 * 1024))
+        .build();
+    let mut worker = Worker::new(&matcher, searcher, args, output);
+    let overrides = if args.glob.is_empty() {
+        Override::empty()
+    } else {
+        let mut builder = OverrideBuilder::new(std::env::current_dir()?);
+        for glob in &args.glob {
+            builder.add(glob)?;
+        }
+        builder.build()?
+    };
+    let mut dirs = Vec::new();
+    let mut stdin_searched = false;
+    let stdout_file = Handle::stdout().ok().filter(|handle| {
+        handle
+            .as_file()
+            .metadata()
+            .is_ok_and(|metadata| metadata.is_file())
+    });
+
+    for path in &args.paths {
+        if output.search_stopped() {
+            break;
+        }
+        if path == Path::new("-") {
+            if !stdin_searched {
+                worker.reader(path, io::stdin().lock(), true);
+                stdin_searched = true;
+            }
+            continue;
+        }
+        // A trailing separator can make symlink_metadata follow a directory link.
+        let normalized: PathBuf = path.components().collect();
+        match normalized.symlink_metadata() {
+            Ok(metadata) if metadata.is_file() => worker.explicit_file(path, stdout_file.as_ref()),
+            Ok(metadata) if metadata.is_dir() => dirs.push(normalized),
+            Ok(_) => output.error(Some(path), "expected a regular file or directory"),
+            Err(error) => output.error(Some(path), error),
+        }
+    }
+
+    if let Some((first, rest)) = dirs.split_first().filter(|_| !output.search_stopped()) {
+        let threads = args.threads.map(usize::from).unwrap_or_else(|| {
+            thread::available_parallelism().map_or(1, |count| count.get().min(8))
+        });
+        let mut walker = WalkBuilder::new(first);
+        for path in rest {
+            walker.add(path);
+        }
+        walker
+            .threads(threads)
+            .hidden(!args.hidden)
+            .ignore(!args.no_ignore)
+            .git_ignore(!args.no_ignore)
+            .git_global(!args.no_ignore)
+            .git_exclude(!args.no_ignore)
+            .follow_links(false)
+            .skip_stdout(true)
+            .overrides(overrides);
+        // The global limit also bounds the context emitted by the final match.
+        if threads == 1 || args.max_matches.is_some() {
+            for entry in walker.build() {
+                if worker.walk_entry(entry) == WalkState::Quit {
+                    break;
+                }
+            }
+        } else {
+            walker.build_parallel().run(|| {
+                let mut worker = worker.fork();
+                Box::new(move |entry| worker.walk_entry(entry))
+            });
+        }
+    }
+    Ok(())
+}

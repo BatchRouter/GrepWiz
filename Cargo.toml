@@ -1,0 +1,33 @@
+[package]
+name = "grepwiz"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Fast line-oriented content search and replacement previews"
+license = "Apache-2.0"
+repository = "https://github.com/BatchRouter/GrepWiz"
+homepage = "https://batchrouter.github.io/DocWiz/grepwiz/"
+readme = "README.md"
+keywords = ["grep", "search", "regex", "cli"]
+categories = ["command-line-utilities", "text-processing"]
+
+[dependencies]
+base64 = "0.22.1"
+clap = { version = "4.5", features = ["derive"] }
+grep-cli = "0.1.12"
+grep-matcher = "0.1.8"
+grep-regex = "0.1.14"
+grep-searcher = "0.1.16"
+ignore = "0.4.25"
+same-file = "1.0.6"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[workspace]
+
+[dev-dependencies]
+tempfile = "3"
