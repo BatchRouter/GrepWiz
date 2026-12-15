@@ -1,6 +1,6 @@
-<h1><img src=".github/wiz-mark.svg" width="42" height="42" alt=""> GrepWiz</h1>
-
-Find the line you need, see the surrounding text, and preview replacements before editing.
+<p align="center"><img src=".github/wiz-mark.svg" width="96" height="96" alt=""></p>
+<h1 align="center">GrepWiz</h1>
+<p align="center">Find the line you need, see the surrounding text, and preview replacements before editing.</p>
 
 ## Install
 
