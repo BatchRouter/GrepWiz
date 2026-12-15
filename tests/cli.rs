@@ -310,3 +310,33 @@ fn traversal_reports_non_unicode_paths() {
     assert_eq!(records[0]["path_encoding"], "unix-bytes");
     assert!(records[0]["path_bytes_base64"].is_string());
 }
+
+#[test]
+fn short_command_preserves_default_stdin_and_no_argument_usage() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_gwz"))
+        .args(["--json", "--", "desktop"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"desktop\nother\n")
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(result.status.success());
+    assert_eq!(json(&result)[0]["text"], "desktop");
+
+    let empty = Command::new(env!("CARGO_BIN_EXE_gwz")).output().unwrap();
+    assert_eq!(empty.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&empty.stderr).contains("Usage: gwz"));
+    let desktop = Command::new(env!("CARGO_BIN_EXE_gwz"))
+        .args(["desktop", "--help"])
+        .output()
+        .unwrap();
+    assert!(desktop.status.success());
+    assert!(String::from_utf8_lossy(&desktop.stdout).contains("Usage: gwz desktop"));
+}

@@ -1,6 +1,6 @@
 <p align="center"><img src=".github/wiz-mark.svg" width="96" height="96" alt=""></p>
 <h1 align="center">GrepWiz</h1>
-<p align="center">Find the line you need, see the surrounding text, and preview replacements before editing.</p>
+<p align="center">Search file contents from your desktop or terminal and preview replacements before editing.</p>
 
 ## Install
 
@@ -21,7 +21,7 @@ scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket
 **macOS Intel or Apple Silicon and Linux x64 · Terminal**
 
 ```sh
-installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/GrepWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.1.1
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/GrepWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.0
 ```
 
 <details>
@@ -31,14 +31,14 @@ Download and run the standalone Windows installer from a folder where you can sa
 
 ```powershell
 Invoke-WebRequest 'https://batchrouter.github.io/GrepWiz/install.ps1' -UseBasicParsing -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.1.1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.0
 ```
 
-Add `%LOCALAPPDATA%\GrepWiz` to PATH after using the standalone Windows installer. Add `${XDG_BIN_HOME:-$HOME/.local/bin}` to `PATH` on macOS and Linux to run `grepwiz` by name. With Rust installed, run `cargo install --locked --path .` from a checkout to install into Cargo's binary directory.
+Add `%LOCALAPPDATA%\GrepWiz` to PATH after using the standalone Windows installer. Windows also has a GrepWiz shortcut in Start. Add `${XDG_BIN_HOME:-$HOME/.local/bin}` to `PATH` on macOS and Linux to run `gwz` by name. With Rust installed, run `cargo install --locked --path .` from a checkout to install into Cargo's binary directory.
 
 **Portable downloads**
 
-[Windows x64 ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.1/grepwiz-0.1.1-x86_64-pc-windows-msvc.zip) · [macOS Intel tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.1/grepwiz-0.1.1-x86_64-apple-darwin.tar.gz) · [macOS Apple Silicon tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.1/grepwiz-0.1.1-aarch64-apple-darwin.tar.gz) · [Linux x64 tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.1/grepwiz-0.1.1-x86_64-unknown-linux-gnu.tar.gz) · [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.1.1/SHA256SUMS)
+[Windows x64 ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/grepwiz-0.2.0-x86_64-pc-windows-msvc.zip) · [macOS Intel tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/grepwiz-0.2.0-x86_64-apple-darwin.tar.gz) · [macOS Apple Silicon tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/grepwiz-0.2.0-aarch64-apple-darwin.tar.gz) · [Linux x64 tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/grepwiz-0.2.0-x86_64-unknown-linux-gnu.tar.gz) · [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/SHA256SUMS)
 
 </details>
 
@@ -48,32 +48,46 @@ Add `%LOCALAPPDATA%\GrepWiz` to PATH after using the standalone Windows installe
 
 ## Quick start
 
+Launch the desktop from your current folder.
+
+```sh
+gwz desktop .
+```
+
+Choose **Locations** to add files or folders. Enter a regex or select **Literal** for text matching, then press Enter in the search field. **Filters** includes file globs, hidden files, ignore rules and nearby context lines. Select a result to inspect its location and highlighted matches. **Preview replacement** shows how each matching line would change, including regex capture substitutions. Use **Copy location** to copy a path, line number and character column for your editor. **Export JSONL** writes the displayed results to a new file.
+
+Press Ctrl+F (Command+F on macOS) to focus search, Alt+Up or Alt+Down to move between matches, and Esc to cancel a running search. The desktop retains up to 8,000 lines or 16 MiB of result data, including context. Narrow the search when the limit is reached. The desktop reports lines and previews larger than 64 KiB in its error list.
+
+**Terminal**
+
+Use `gwz` in the terminal. `grepwiz` remains installed for existing commands and scripts. Run `gwz -- desktop` to search for the pattern `desktop`.
+
 From the GrepWiz source directory, find uses of `Searcher` in its Rust code and show the surrounding lines.
 
 ```sh
-grepwiz -F -C 1 'Searcher' src
+gwz -F -C 1 'Searcher' src
 ```
 
 Search Rust files for function declarations and emit a JSON object for each matching line.
 
 ```sh
-grepwiz --json -g '*.rs' 'fn\s+\w+' src
+gwz --json -g '*.rs' 'fn\s+\w+' src
 ```
 
 Pipe lines into the tool or pass `-` to use standard input explicitly.
 
 ```sh
-printf 'status: ready\nstatus: error\n' | grepwiz -F 'error' -
+printf 'status: ready\nstatus: error\n' | gwz -F 'error' -
 ```
 
 ```powershell
-'status: ready', 'status: error' | grepwiz -F 'error' -
+'status: ready', 'status: error' | gwz -F 'error' -
 ```
 
 A replacement preview prints the original matching line and its rewritten text. Files are read-only.
 
 ```sh
-grepwiz -F --replace 'Scanner' 'Searcher' src
+gwz -F --replace 'Scanner' 'Searcher' src
 ```
 
 ## Features
@@ -97,23 +111,22 @@ Use `--json` for one complete JSON object per line. The following example illust
 
 ## Research and benchmarks
 
-GrepWiz uses the same Rust search components as ripgrep for regex matching, buffered line search, and parallel traversal. It computes JSON ranges and replacement captures when requested. In the 128 MiB Windows comparison, GrepWiz took 54–78 ms on the directory workload and 117–120 ms on the single file. See the [benchmark method and results](benchmarks/README.md) for verified GNU grep and ripgrep comparisons on synthetic inputs.
+GrepWiz uses the same Rust search components as ripgrep for regex matching, buffered line search, and parallel traversal. It computes JSON ranges and replacement captures when requested. GrepWiz 0.1.0 took 54–78 ms on the directory workload and 117–120 ms on the single file. See the [benchmark method and results](benchmarks/README.md) for verified GNU grep and ripgrep comparisons on synthetic inputs.
 
 ![Median elapsed times for literal and regex searches across three tools](docs/assets/search-timings.png)
 
 ## Build from source
 
-Use Rust 1.85 or newer with your platform's Rust linker. Run these commands from a checkout.
+Use Rust 1.92 or newer with your platform's Rust linker. Linux desktop builds need the Wayland, X11, xkbcommon and OpenGL development libraries listed in the [native workflow](.github/workflows/native-release.yml). Run these commands from a checkout.
 
 ```sh
 cargo build --release --locked
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-cargo package --locked --allow-dirty
 ```
 
-The executable is `target/release/grepwiz` (`target\release\grepwiz.exe` on Windows). Run `cargo install --locked --path .` to install it into Cargo's binary directory.
+The release directory contains `gwz` and `grepwiz` (`.exe` on Windows). Use `cargo install --locked --path .` to install both into Cargo's binary directory or add `--no-default-features` for a terminal-only build.
 
 ## The Wiz family
 

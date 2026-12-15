@@ -50,6 +50,15 @@ jobs:
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "$RUST_TARGET"
           printf 'RUSTUP_TOOLCHAIN=%s\n' "$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+      - name: Install Linux desktop build and test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            dbus-x11 libegl1-mesa-dev libgl1-mesa-dev libgl1-mesa-dri \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 libx11-dev \
+            libxcursor-dev libxi-dev libxrandr-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev xvfb xauth xdotool
       - name: Check the Cargo package version
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
@@ -66,13 +75,14 @@ jobs:
       - name: Test and build the native binary
         run: |
           cargo test --locked --release --all-targets --target "$RUST_TARGET"
-          cargo build --locked --release --bin grepwiz --target "$RUST_TARGET"
+          cargo build --locked --release --bins --target "$RUST_TARGET"
+      - name: Open GrepWiz on a virtual display
+        if: runner.os == 'Linux'
+        run: bash packaging/smoke_gui.sh "target/$RUST_TARGET/release/gwz"
       - name: Build and verify the portable archive
         id: package
         run: |
-          binary="target/$RUST_TARGET/release/grepwiz"
-          if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
-          archive="$(python -B packaging/release.py pack --target "$RUST_TARGET" --binary "$binary" --out target/dist)"
+          archive="$(python -B packaging/release.py pack --target "$RUST_TARGET" --binaries "target/$RUST_TARGET/release" --out target/dist)"
           python -B packaging/release.py smoke --target "$RUST_TARGET" "$archive"
           python -B packaging/smoke_install.py --target "$RUST_TARGET" "$archive"
           printf 'archive=%s\n' "$archive" >> "$GITHUB_OUTPUT"
