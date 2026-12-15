@@ -42,12 +42,8 @@ impl Desktop {
             });
         });
 
-        egui::Panel::top("grepwiz-query")
-            .frame(panel_frame(&ctx))
-            .show_inside(root, |ui| self.search_form(ui));
-        egui::Panel::top("grepwiz-status")
-            .frame(panel_frame(&ctx))
-            .show_inside(root, |ui| self.status(ui));
+        top_section(root, |ui| self.search_form(ui));
+        top_section(root, |ui| self.status(ui));
 
         if root.available_width() < 850.0 {
             egui::Panel::bottom("grepwiz-detail-bottom")
@@ -55,14 +51,20 @@ impl Desktop {
                 .default_size(178.0)
                 .size_range(132.0..=340.0)
                 .frame(panel_frame(&ctx))
-                .show_inside(root, |ui| self.detail(ui));
+                .show_inside(root, |ui| {
+                    ui.set_min_height(ui.available_height());
+                    self.detail(ui);
+                });
         } else {
             egui::Panel::right("grepwiz-detail-right")
                 .resizable(true)
                 .default_size(480.0)
                 .size_range(305.0..=720.0)
                 .frame(panel_frame(&ctx))
-                .show_inside(root, |ui| self.detail(ui));
+                .show_inside(root, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    self.detail(ui);
+                });
         }
         egui::CentralPanel::default()
             .frame(panel_frame(&ctx))
@@ -686,6 +688,27 @@ fn consume(ctx: &Context, modifiers: Modifiers, key: Key) -> bool {
 
 fn muted(ui: &Ui, value: impl Into<String>) -> RichText {
     RichText::new(value).color(wiz_ui::palette(ui.ctx()).muted)
+}
+
+fn top_section(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
+    // Unlike a Panel, a Frame measures its contents without clipping them
+    // to the previous pass's height when the form or status changes.
+    let gap = ui.spacing().item_spacing.y;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let section = panel_frame(ui.ctx()).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = gap;
+        ui.set_min_width(ui.available_width());
+        contents(ui);
+    });
+    ui.spacing_mut().item_spacing.y = gap;
+
+    let rect = section.response.rect;
+    let line = wiz_ui::palette(ui.ctx()).line;
+    ui.painter().hline(
+        rect.x_range(),
+        rect.bottom() - 0.5,
+        egui::Stroke::new(1.0_f32, line),
+    );
 }
 
 fn panel_frame(ctx: &Context) -> egui::Frame {

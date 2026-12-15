@@ -121,3 +121,101 @@ fn desktop_draws_empty_and_error_states_at_narrow_and_wide_sizes() {
         assert!(!output.shapes.is_empty());
     }
 }
+
+#[test]
+fn desktop_search_controls_are_visible_and_clickable_on_first_frame() {
+    use egui::{Context, Event, FullOutput, Modifiers, PointerButton, Pos2, RawInput, Rect, vec2};
+
+    fn visible_label(output: &FullOutput, label: &str) -> Rect {
+        let (bounds, clip_rect) = output
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text() == label => {
+                    Some((text.visual_bounding_rect(), clipped.clip_rect))
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("Missing label {label:?}"));
+        assert!(
+            clip_rect.expand(0.5).contains_rect(bounds),
+            "{label:?} is clipped. Text {bounds:?}, clip {clip_rect:?}"
+        );
+        bounds
+    }
+
+    fn click(ctx: &Context, app: &mut Desktop, input: &RawInput, pos: Pos2) -> FullOutput {
+        let mut frame = input.clone();
+        frame.events.push(Event::PointerMoved(pos));
+        frame.events.push(Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        });
+        let _ = ctx.run_ui(frame, |ui| app.show(ui));
+        let mut frame = input.clone();
+        frame.events.push(Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        });
+        ctx.run_ui(frame, |ui| app.show(ui))
+    }
+
+    let fixture = tempdir().unwrap();
+    fs::write(fixture.path().join("sample.txt"), "needle").unwrap();
+
+    for width in [650.0, 1150.0] {
+        let ctx = Context::default();
+        wiz_ui::configure_product_local(&ctx, PRODUCT);
+        let mut app = Desktop::default();
+        app.form.add_path(fixture.path().into());
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 630.0))),
+            ..RawInput::default()
+        };
+        let first = ctx.run_ui(input.clone(), |ui| app.show(ui));
+        let pattern = visible_label(&first, "Regular expression");
+        let preview = visible_label(&first, "Preview replacement");
+        for label in [
+            "Search",
+            "Locations",
+            "Literal",
+            "Ignore case",
+            "Filters",
+            "Line detail",
+        ] {
+            visible_label(&first, label);
+        }
+
+        let right_edge = egui::pos2(width - 12.0, 500.0);
+        let panel = wiz_ui::palette(&ctx).panel;
+        assert!(first.shapes.iter().any(|clipped| {
+            clipped.clip_rect.contains(right_edge)
+                && matches!(&clipped.shape, egui::Shape::Rect(rect)
+                    if rect.fill == panel && rect.rect.contains(right_edge))
+        }));
+
+        let _ = click(&ctx, &mut app, &input, pattern.center());
+        let mut typed = input.clone();
+        typed.events.push(Event::Text("needle".into()));
+        let _ = ctx.run_ui(typed, |ui| app.show(ui));
+        assert_eq!(app.form.pattern, "needle");
+
+        let output = click(&ctx, &mut app, &input, preview.center());
+        assert!(app.form.preview);
+        visible_label(&output, "Replacement");
+
+        let submit = visible_label(&output, "Search");
+        let _ = click(&ctx, &mut app, &input, submit.center());
+        assert!(app.search.is_some());
+        let output = ctx.run_ui(input.clone(), |ui| app.show(ui));
+        visible_label(&output, "Cancel");
+
+        let location = visible_label(&output, "Locations");
+        let _ = click(&ctx, &mut app, &input, location.center());
+        assert!(app.roots_open);
+    }
+}
