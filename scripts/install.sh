@@ -33,7 +33,8 @@ download() {
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/grepwiz-install.XXXXXXXX")
 staged=
-trap 'rm -rf "$scratch"; if [ -n "$staged" ]; then rm -f "$staged"; fi' 0
+staged_compat=
+trap 'rm -rf "$scratch"; if [ -n "$staged" ]; then rm -f "$staged"; fi; if [ -n "$staged_compat" ]; then rm -f "$staged_compat"; fi' 0
 trap 'exit 1' HUP INT TERM
 download "$scratch/SHA256SUMS" "$release/SHA256SUMS"
 
@@ -60,19 +61,34 @@ if [ "${actual%% *}" != "$digest" ]; then
     exit 1
 fi
 
-tar -xzf "$scratch/$archive" -C "$scratch" grepwiz
-if [ "$("$scratch/grepwiz" --version)" != "grepwiz $version" ]; then
-    printf 'The downloaded executable did not report grepwiz %s.\n' "$version" >&2
-    exit 1
-fi
+case "$version" in
+    0.1.*) set -- grepwiz ;;
+    *) set -- gwz grepwiz ;;
+esac
+tar -xzf "$scratch/$archive" -C "$scratch" "$@"
+for command in "$@"; do
+    if [ "$("$scratch/$command" --version)" != "$command $version" ]; then
+        printf 'The downloaded executable did not report %s %s.\n' "$command" "$version" >&2
+        exit 1
+    fi
+    if [ -d "$bin_dir/$command" ]; then
+        printf 'The installation destination %s is a directory.\n' "$bin_dir/$command" >&2
+        exit 1
+    fi
+done
+
 mkdir -p "$bin_dir"
-if [ -d "$bin_dir/grepwiz" ]; then
-    printf 'The installation destination %s is a directory.\n' "$bin_dir/grepwiz" >&2
-    exit 1
+staged_compat=$(mktemp "$bin_dir/.grepwiz.XXXXXXXX")
+install -m 755 "$scratch/grepwiz" "$staged_compat"
+if [ "$1" = gwz ]; then
+    staged=$(mktemp "$bin_dir/.gwz.XXXXXXXX")
+    install -m 755 "$scratch/gwz" "$staged"
 fi
-staged=$(mktemp "$bin_dir/.grepwiz.XXXXXXXX")
-cp "$scratch/grepwiz" "$staged"
-chmod 755 "$staged"
-mv -f "$staged" "$bin_dir/grepwiz"
-staged=
+mv -f "$staged_compat" "$bin_dir/grepwiz"
+staged_compat=
 printf 'Installed %s\n' "$bin_dir/grepwiz"
+if [ -n "$staged" ]; then
+    mv -f "$staged" "$bin_dir/gwz"
+    staged=
+    printf 'Installed %s\n' "$bin_dir/gwz"
+fi

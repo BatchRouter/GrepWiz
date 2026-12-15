@@ -11,6 +11,8 @@ use same_file::Handle;
 use serde::Serialize;
 
 use crate::Args;
+#[cfg(feature = "desktop")]
+use crate::desktop::MAX_LINE_BYTES;
 use crate::output::{Output, RecordPath, display_bytes, json_line};
 
 const OUTPUT_CHUNK: usize = 64 * 1024;
@@ -94,10 +96,10 @@ impl<'a> Worker<'a> {
                 if let Some(error) = entry.error() {
                     self.output.error(Some(entry.path()), error);
                 }
-                if entry.file_type().is_some_and(|kind| kind.is_file()) {
-                    if let Err(error) = self.file(entry.path()) {
-                        self.output.error(Some(entry.path()), error);
-                    }
+                if entry.file_type().is_some_and(|kind| kind.is_file())
+                    && let Err(error) = self.file(entry.path())
+                {
+                    self.output.error(Some(entry.path()), error);
                 }
             }
             Err(error) => self.output.error(error_path(&error), &error),
@@ -106,6 +108,13 @@ impl<'a> Worker<'a> {
     }
 
     fn file(&mut self, path: &Path) -> io::Result<()> {
+        #[cfg(feature = "desktop")]
+        if let Some(capture) = self.output.desktop() {
+            let input = File::open(path)?;
+            capture.file_started();
+            self.reader(path, capture.reader(input), false);
+            return Ok(());
+        }
         let sink = LineSink::new(
             path,
             &self.matcher,
@@ -181,6 +190,18 @@ impl<'a> LineSink<'a> {
             return Ok(false);
         }
         let bytes = strip_terminator(bytes);
+        #[cfg(feature = "desktop")]
+        let desktop = self.output.desktop();
+        #[cfg(feature = "desktop")]
+        if let Some(desktop) = desktop
+            && bytes.len() > MAX_LINE_BYTES
+        {
+            desktop.error(
+                Some(self.path),
+                format!("Line {number} exceeds the desktop line size limit."),
+            );
+            return Ok(true);
+        }
         let scratch = &mut self.scratch;
         scratch.ranges.clear();
         scratch.replacement.clear();
@@ -210,12 +231,37 @@ impl<'a> LineSink<'a> {
                                 dst,
                             );
                         }
-                        true
+                        #[cfg(feature = "desktop")]
+                        {
+                            desktop.is_none() || dst.len() <= MAX_LINE_BYTES
+                        }
+                        #[cfg(not(feature = "desktop"))]
+                        {
+                            true
+                        }
                     },
                 )
                 .map_err(io::Error::other)?;
-            replacement = Some(scratch.replacement.as_slice());
-        } else if matched && self.args.json {
+            #[cfg(feature = "desktop")]
+            if let Some(desktop) = desktop
+                && scratch.replacement.len() > MAX_LINE_BYTES
+            {
+                desktop.error(Some(self.path), format!("The replacement preview for line {number} exceeds the desktop line size limit."));
+                scratch.ranges.clear();
+                self.matcher
+                    .find_iter(bytes, |m| {
+                        scratch.ranges.push(m.start()..m.end());
+                        true
+                    })
+                    .map_err(io::Error::other)?;
+            } else {
+                replacement = Some(scratch.replacement.as_slice());
+            }
+            #[cfg(not(feature = "desktop"))]
+            {
+                replacement = Some(scratch.replacement.as_slice());
+            }
+        } else if matched && (self.args.json || !self.output.is_terminal()) {
             self.matcher
                 .find_iter(bytes, |m| {
                     scratch.ranges.push(m.start()..m.end());
@@ -224,23 +270,17 @@ impl<'a> LineSink<'a> {
                 .map_err(io::Error::other)?;
         }
 
+        let ranges = matched.then_some(scratch.ranges.as_slice());
+        #[cfg(feature = "desktop")]
+        if let Some(desktop) = desktop {
+            desktop.line(self.path, number, bytes, ranges, replacement);
+        }
         if self.args.json {
-            let (text, bytes_base64) = display_bytes(bytes);
-            let (replacement, replacement_bytes_base64) = replacement.map(display_bytes).unzip();
             json_line(
                 &mut scratch.buffer,
-                &LineRecord {
-                    kind: if matched { "match" } else { "context" },
-                    path: RecordPath::new(Some(self.path)),
-                    line_number: number,
-                    text: &text,
-                    bytes_base64,
-                    submatches: matched.then_some(scratch.ranges.as_slice()),
-                    replacement: replacement.as_deref(),
-                    replacement_bytes_base64: replacement_bytes_base64.flatten(),
-                },
+                &line_record(self.path, number, bytes, ranges, replacement),
             );
-        } else {
+        } else if self.output.is_terminal() {
             let sep = if matched { ':' } else { '-' };
             let path = self.path.display();
             writeln!(
@@ -290,7 +330,7 @@ impl Sink for LineSink<'_> {
     }
 
     fn context_break(&mut self, _: &Searcher) -> io::Result<bool> {
-        if !self.args.json {
+        if self.output.is_terminal() && !self.args.json {
             self.scratch.buffer.extend_from_slice(b"--\n");
         }
         Ok(!self.output.search_stopped())
@@ -305,6 +345,31 @@ fn strip_terminator(bytes: &[u8]) -> &[u8] {
     }
 }
 
+pub(crate) fn line_record<'a>(
+    path: &'a Path,
+    line_number: u64,
+    bytes: &'a [u8],
+    submatches: Option<&'a [Range<usize>]>,
+    preview: Option<&'a [u8]>,
+) -> impl Serialize + 'a {
+    let (text, bytes_base64) = display_bytes(bytes);
+    let (replacement, replacement_bytes_base64) = preview.map(display_bytes).unzip();
+    LineRecord {
+        kind: if submatches.is_some() {
+            "match"
+        } else {
+            "context"
+        },
+        path: RecordPath::new(Some(path)),
+        line_number,
+        text,
+        bytes_base64,
+        submatches,
+        replacement,
+        replacement_bytes_base64: replacement_bytes_base64.flatten(),
+    }
+}
+
 #[derive(Serialize)]
 struct LineRecord<'a> {
     #[serde(rename = "type")]
@@ -312,13 +377,13 @@ struct LineRecord<'a> {
     #[serde(flatten)]
     path: RecordPath<'a>,
     line_number: u64,
-    text: &'a str,
+    text: std::borrow::Cow<'a, str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     bytes_base64: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     submatches: Option<&'a [Range<usize>]>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    replacement: Option<&'a str>,
+    replacement: Option<std::borrow::Cow<'a, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     replacement_bytes_base64: Option<String>,
 }

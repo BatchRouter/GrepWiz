@@ -10,9 +10,21 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 
+#[cfg(feature = "desktop")]
+use crate::desktop::Capture;
+
+enum Destination {
+    Terminal {
+        name: &'static str,
+        writer: Mutex<BufWriter<Stdout>>,
+    },
+    #[cfg(feature = "desktop")]
+    Desktop(Capture),
+}
+
 pub(crate) struct Output {
     pub(crate) json: bool,
-    writer: Mutex<BufWriter<Stdout>>,
+    destination: Destination,
     matched: AtomicBool,
     failed: AtomicBool,
     stopped: AtomicBool,
@@ -20,10 +32,26 @@ pub(crate) struct Output {
 }
 
 impl Output {
-    pub(crate) fn new(json: bool, max_matches: Option<u64>) -> Self {
+    pub(crate) fn new(name: &'static str, json: bool, max_matches: Option<u64>) -> Self {
+        Self::with_destination(
+            Destination::Terminal {
+                name,
+                writer: Mutex::new(BufWriter::with_capacity(64 * 1024, io::stdout())),
+            },
+            json,
+            max_matches,
+        )
+    }
+
+    #[cfg(feature = "desktop")]
+    pub(crate) fn capture(capture: Capture, max_matches: Option<u64>) -> Self {
+        Self::with_destination(Destination::Desktop(capture), false, max_matches)
+    }
+
+    fn with_destination(destination: Destination, json: bool, max_matches: Option<u64>) -> Self {
         Self {
             json,
-            writer: Mutex::new(BufWriter::with_capacity(64 * 1024, io::stdout())),
+            destination,
             matched: AtomicBool::new(false),
             failed: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
@@ -31,7 +59,23 @@ impl Output {
         }
     }
 
+    pub(crate) fn is_terminal(&self) -> bool {
+        matches!(self.destination, Destination::Terminal { .. })
+    }
+
+    #[cfg(feature = "desktop")]
+    pub(crate) fn desktop(&self) -> Option<&Capture> {
+        match &self.destination {
+            Destination::Desktop(capture) => Some(capture),
+            Destination::Terminal { .. } => None,
+        }
+    }
+
     pub(crate) fn stopped(&self) -> bool {
+        #[cfg(feature = "desktop")]
+        if self.desktop().is_some_and(Capture::stopped) {
+            return true;
+        }
         self.stopped.load(Ordering::Relaxed)
     }
 
@@ -57,7 +101,12 @@ impl Output {
         if self.stopped() || bytes.is_empty() {
             return;
         }
-        let mut writer = self.writer.lock().unwrap();
+        let (name, writer) = match &self.destination {
+            Destination::Terminal { name, writer } => (name, writer),
+            #[cfg(feature = "desktop")]
+            Destination::Desktop(_) => return,
+        };
+        let mut writer = writer.lock().unwrap();
         if self.stopped() {
             return;
         }
@@ -66,12 +115,20 @@ impl Output {
             result = writer.flush();
         }
         if let Err(error) = result {
-            self.output_error(error);
+            self.output_error(name, error);
         }
     }
 
     pub(crate) fn error(&self, path: Option<&Path>, error: impl Display) {
         self.failed.store(true, Ordering::Relaxed);
+        match &self.destination {
+            Destination::Terminal { name, .. } => self.terminal_error(name, path, error),
+            #[cfg(feature = "desktop")]
+            Destination::Desktop(capture) => capture.error(path, error),
+        }
+    }
+
+    fn terminal_error(&self, name: &str, path: Option<&Path>, error: impl Display) {
         if self.json {
             let mut buffer = Vec::new();
             json_line(
@@ -86,19 +143,24 @@ impl Output {
         } else {
             let mut stderr = io::stderr().lock();
             match path {
-                Some(path) => writeln!(stderr, "grepwiz: {}: {error}", path.display()),
-                None => writeln!(stderr, "grepwiz: {error}"),
+                Some(path) => writeln!(stderr, "{name}: {}: {error}", path.display()),
+                None => writeln!(stderr, "{name}: {error}"),
             }
             .ok();
         }
     }
 
     pub(crate) fn finish(self) -> ExitCode {
-        if !self.stopped() {
-            let result = self.writer.lock().unwrap().flush();
-            if let Err(error) = result {
-                self.output_error(error);
+        match &self.destination {
+            Destination::Terminal { name, writer } => {
+                if !self.stopped()
+                    && let Err(error) = writer.lock().unwrap().flush()
+                {
+                    self.output_error(name, error);
+                }
             }
+            #[cfg(feature = "desktop")]
+            Destination::Desktop(_) => {}
         }
         ExitCode::from(if self.failed.load(Ordering::Relaxed) {
             2
@@ -109,11 +171,11 @@ impl Output {
         })
     }
 
-    fn output_error(&self, error: io::Error) {
+    fn output_error(&self, name: &str, error: io::Error) {
         self.stopped.store(true, Ordering::Relaxed);
         if error.kind() != io::ErrorKind::BrokenPipe {
             self.failed.store(true, Ordering::Relaxed);
-            let _ = writeln!(io::stderr().lock(), "grepwiz: stdout: {error}");
+            let _ = writeln!(io::stderr().lock(), "{name}: stdout: {error}");
         }
     }
 }
