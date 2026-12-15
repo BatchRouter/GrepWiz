@@ -1,3 +1,5 @@
+<p align="center"><img src="../.github/wiz-mark.svg" width="64" height="64" alt="GrepWiz"></p>
+
 # GrepWiz content-search benchmark
 
 The benchmark checks whether plain-text GrepWiz keeps pace with grep and ripgrep on two common uses. The first searches a large sequential log, and the second searches a directory of smaller logs.
