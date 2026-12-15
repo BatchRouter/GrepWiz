@@ -4,6 +4,14 @@
 
 ## Install
 
+**[Download the universal installer for GrepWiz (.ewz)](https://github.com/BatchRouter/StartWiz/releases/latest/download/GrepWiz-Setup.ewz)**
+
+Windows x64 · macOS Intel and Apple Silicon · Linux x64.
+
+Open the file with [ExeWiz](https://github.com/BatchRouter/ExeWiz). StartWiz opens with GrepWiz selected and downloads it after you confirm. The ExeWiz preview runs on Windows and Linux x64. For macOS or ARM64, use the native downloads below. [Installer SHA-256 checksums](https://github.com/BatchRouter/StartWiz/releases/latest/download/SHA256SUMS)
+
+---
+
 **Windows x64 · PowerShell with [Scoop](https://scoop.sh/)**
 
 ```powershell
