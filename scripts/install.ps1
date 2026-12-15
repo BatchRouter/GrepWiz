@@ -16,9 +16,9 @@ $version = $Tag.Substring(1)
 $archive = "grepwiz-$version-x86_64-pc-windows-msvc.zip"
 $release = "https://github.com/BatchRouter/GrepWiz/releases/download/$Tag"
 $directory = Join-Path $env:LOCALAPPDATA 'GrepWiz'
-$destination = Join-Path $directory 'grepwiz.exe'
+$commands = if ($version -like '0.1.*') { @('grepwiz') } else { @('gwz', 'grepwiz') }
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('grepwiz-install-' + [Guid]::NewGuid().ToString('N'))
-$staged = Join-Path $directory ('.grepwiz-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+$staged = @{}
 
 function Receive-ReleaseFile([string] $Url, [string] $Path) {
     curl.exe -q --proto '=https' --proto-redir '=https' --fail --silent --show-error `
@@ -60,22 +60,52 @@ try {
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($download, $scratch)
-    $binary = Join-Path $scratch 'grepwiz.exe'
-    $reported = & $binary --version
-    if ($LASTEXITCODE -ne 0 -or $reported -cne "grepwiz $version") {
-        throw "The downloaded executable did not report grepwiz $version."
+    foreach ($command in $commands) {
+        $binary = Join-Path $scratch "$command.exe"
+        $reported = & $binary --version
+        if ($LASTEXITCODE -ne 0 -or $reported -cne "$command $version") {
+            throw "The downloaded executable did not report $command $version."
+        }
+        $destination = Join-Path $directory "$command.exe"
+        if ([IO.Directory]::Exists($destination)) {
+            throw "The installation destination $destination is a directory."
+        }
     }
+
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
-    Copy-Item -LiteralPath $binary -Destination $staged
-    if ([IO.File]::Exists($destination)) {
-        [IO.File]::Replace($staged, $destination, [NullString]::Value)
-    } else {
-        [IO.File]::Move($staged, $destination)
+    foreach ($command in $commands) {
+        $temporary = Join-Path $directory (".$command-" + [Guid]::NewGuid().ToString('N') + '.tmp')
+        $staged[$command] = $temporary
+        Copy-Item -LiteralPath (Join-Path $scratch "$command.exe") -Destination $temporary
     }
-    Write-Output "Installed $destination"
+    foreach ($command in $commands) {
+        $destination = Join-Path $directory "$command.exe"
+        if ([IO.File]::Exists($destination)) {
+            [IO.File]::Replace($staged[$command], $destination, [NullString]::Value)
+        } else {
+            [IO.File]::Move($staged[$command], $destination)
+        }
+        Write-Output "Installed $destination"
+    }
+
+    if ($commands -contains 'gwz') {
+        $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+        New-Item -ItemType Directory -Path $programs -Force | Out-Null
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut((Join-Path $programs 'GrepWiz.lnk'))
+        $shortcut.TargetPath = Join-Path $directory 'gwz.exe'
+        $shortcut.Arguments = 'desktop'
+        $shortcut.WorkingDirectory = $env:USERPROFILE
+        $shortcut.Description = 'Search file contents with GrepWiz'
+        $shortcut.WindowStyle = 7
+        $shortcut.IconLocation = "$(Join-Path $directory 'gwz.exe'),0"
+        $shortcut.Save()
+    }
 } finally {
     Remove-Item -LiteralPath $scratch -Recurse -Force
-    if (Test-Path -LiteralPath $staged) {
-        Remove-Item -LiteralPath $staged -Force
+    foreach ($temporary in $staged.Values) {
+        if (Test-Path -LiteralPath $temporary) {
+            Remove-Item -LiteralPath $temporary -Force
+        }
     }
 }
