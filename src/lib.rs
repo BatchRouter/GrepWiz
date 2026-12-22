@@ -100,6 +100,7 @@ pub fn cli(command: &'static str) -> ExitCode {
     };
     let matches = Args::command()
         .name(command)
+        .bin_name(command)
         .after_help(format!("Exit codes: 0 match, 1 no match, 2 error.{extra}"))
         .get_matches();
     let mut args = Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
