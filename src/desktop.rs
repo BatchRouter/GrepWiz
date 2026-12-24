@@ -26,7 +26,7 @@ pub(crate) fn launch(paths: Vec<PathBuf>) -> eframe::Result<()> {
     eframe::run_native(
         "GrepWiz",
         eframe::NativeOptions {
-            viewport: egui::ViewportBuilder::default()
+            viewport: wiz_ui::frameless(egui::ViewportBuilder::default())
                 .with_icon(egui::IconData {
                     rgba: icon.to_vec(),
                     width: 64,
