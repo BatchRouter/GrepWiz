@@ -362,6 +362,10 @@ fn reveal_folder(file: &Path) -> io::Result<()> {
         .parent()
         .filter(|folder| folder.is_dir())
         .ok_or_else(|| io::Error::other("the folder no longer exists or cannot be accessed"))?;
+    // Asked to select a file that is gone, Explorer opens an unrelated folder.
+    if cfg!(any(windows, target_os = "macos")) && !file.exists() {
+        return Err(io::Error::other("the file no longer exists"));
+    }
     let mut opener = folder_command(&absolute(file)?, &absolute(folder)?)?;
     let status = opener.status()?;
     // Explorer can return 1 when it hands the request to an existing process.

@@ -246,3 +246,39 @@ fn explorer_selects_a_quoted_file_and_comes_from_the_windows_directory() {
     }
     assert!(folder_command(Path::new("E:\\a\".txt"), Path::new("E:\\")).is_err());
 }
+
+/// Opens Explorer windows, so it only runs in CI.
+#[cfg(windows)]
+#[test]
+fn explorer_selects_the_file() {
+    if std::env::var_os("CI").is_none() {
+        return;
+    }
+    let root = tempdir().unwrap();
+    for name in ["photos,root", "a b, c"] {
+        let folder = root.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        let file = folder.join(format!("{name}.log"));
+        fs::write(&file, "x").unwrap();
+        super::reveal_folder(&file).unwrap();
+        let script = format!(
+            "foreach ($try in 1..40) {{ \
+               foreach ($window in (New-Object -ComObject Shell.Application).Windows()) {{ \
+                 foreach ($item in $window.Document.SelectedItems()) {{ \
+                   if ((Split-Path -Leaf $item.Path) -eq '{name}.log') {{ $window.Quit(); exit 0 }} \
+               }} }}; Start-Sleep -Milliseconds 500 }}; \
+             (New-Object -ComObject Shell.Application).Windows() | % {{ $_.Document.Folder.Self.Path }}; exit 1"
+        );
+        let output = std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-Command", &script])
+            .output()
+            .unwrap();
+        let shown = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success(),
+            "{name} is not selected, only shown: {shown}"
+        );
+    }
+    // Explorer would open an unrelated folder for a file that is gone.
+    assert!(super::reveal_folder(&root.path().join("gone.log")).is_err());
+}
