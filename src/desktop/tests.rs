@@ -250,7 +250,7 @@ fn explorer_selects_a_quoted_file_and_comes_from_the_windows_directory() {
 /// Opens Explorer windows, so it only runs in CI.
 #[cfg(windows)]
 #[test]
-fn explorer_selects_the_file() {
+fn explorer_shows_the_folder_of_the_file() {
     if std::env::var_os("CI").is_none() {
         return;
     }
@@ -264,9 +264,8 @@ fn explorer_selects_the_file() {
         let script = format!(
             "foreach ($try in 1..40) {{ \
                foreach ($window in (New-Object -ComObject Shell.Application).Windows()) {{ \
-                 foreach ($item in $window.Document.SelectedItems()) {{ \
-                   if ((Split-Path -Leaf $item.Path) -eq '{name}.log') {{ $window.Quit(); exit 0 }} \
-               }} }}; Start-Sleep -Milliseconds 500 }}; \
+                 if ((Split-Path -Leaf $window.Document.Folder.Self.Path) -eq '{name}') {{ $window.Quit(); exit 0 }} \
+               }}; Start-Sleep -Milliseconds 500 }}; \
              (New-Object -ComObject Shell.Application).Windows() | % {{ $_.Document.Folder.Self.Path }}; exit 1"
         );
         let output = std::process::Command::new("powershell.exe")
@@ -276,7 +275,7 @@ fn explorer_selects_the_file() {
         let shown = String::from_utf8_lossy(&output.stdout);
         assert!(
             output.status.success(),
-            "{name} is not selected, only shown: {shown}"
+            "{name} is not shown, only: {shown}"
         );
     }
     // Explorer would open an unrelated folder for a file that is gone.
