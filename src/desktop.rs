@@ -3,6 +3,7 @@ mod view;
 
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf, absolute};
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -361,25 +362,74 @@ fn reveal_folder(file: &Path) -> io::Result<()> {
         .parent()
         .filter(|folder| folder.is_dir())
         .ok_or_else(|| io::Error::other("the folder no longer exists or cannot be accessed"))?;
-    #[cfg(target_os = "windows")]
-    let command = "explorer.exe";
-    #[cfg(target_os = "macos")]
-    let command = "open";
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    let command = "xdg-open";
-    let mut opener = std::process::Command::new(command);
-    if cfg!(target_os = "macos") {
-        // Opening the folder would launch it if it is an application bundle.
-        opener.arg("-R").arg(absolute(file)?);
-    } else {
-        opener.arg(absolute(folder)?);
-    }
+    let mut opener = folder_command(&absolute(file)?, &absolute(folder)?)?;
     let status = opener.status()?;
     // Explorer can return 1 when it hands the request to an existing process.
     if status.success() || (cfg!(target_os = "windows") && status.code() == Some(1)) {
         return Ok(());
     }
-    Err(io::Error::other(format!("{command} exited with {status}")))
+    Err(io::Error::other(format!(
+        "the file manager exited with {status}"
+    )))
+}
+
+#[cfg(windows)]
+fn folder_command(file: &Path, _: &Path) -> io::Result<Command> {
+    use std::os::windows::{ffi::OsStrExt, process::CommandExt};
+
+    // Win32 forbids quotes in names, but a foreign filesystem may contain one.
+    if file
+        .as_os_str()
+        .encode_wide()
+        .any(|unit| unit == u16::from(b'"'))
+    {
+        return Err(io::Error::other("the path contains a quote"));
+    }
+    // Explorer splits unquoted arguments at commas. Selecting the file also
+    // avoids opening a program that has the folder's name.
+    let mut argument = std::ffi::OsString::from("/select,\"");
+    argument.push(file);
+    argument.push("\"");
+    let mut command = Command::new(explorer_path()?);
+    command.raw_arg(argument);
+    Ok(command)
+}
+
+#[cfg(windows)]
+fn explorer_path() -> io::Result<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::System::SystemInformation::GetSystemWindowsDirectoryW;
+
+    // A bare name would find a file beside GrepWiz before the real Explorer.
+    let mut buffer = vec![0u16; 260];
+    loop {
+        // SAFETY: the buffer is writable for the length passed with it.
+        let length = unsafe { GetSystemWindowsDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) }
+            as usize;
+        if length == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if length < buffer.len() {
+            let windows = std::ffi::OsString::from_wide(&buffer[..length]);
+            return Ok(PathBuf::from(windows).join("explorer.exe"));
+        }
+        buffer.resize(length + 1, 0);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn folder_command(file: &Path, _: &Path) -> io::Result<Command> {
+    // Opening the folder would launch it if it is an application bundle.
+    let mut command = Command::new("/usr/bin/open");
+    command.arg("-R").arg(file);
+    Ok(command)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn folder_command(_: &Path, folder: &Path) -> io::Result<Command> {
+    let mut command = Command::new("xdg-open");
+    command.arg(folder);
+    Ok(command)
 }
 
 #[cfg(test)]

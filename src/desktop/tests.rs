@@ -219,3 +219,30 @@ fn desktop_search_controls_are_visible_and_clickable_on_first_frame() {
         assert!(app.roots_open);
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn explorer_selects_a_quoted_file_and_comes_from_the_windows_directory() {
+    use std::path::Path;
+
+    use super::{explorer_path, folder_command};
+
+    let explorer = explorer_path().unwrap();
+    assert!(explorer.is_absolute() && explorer.is_file());
+
+    for file in [
+        r"E:\photos,/root,C:\notes.txt",
+        r"E:\a b, c\notes.txt",
+        r"E:\notes.txt",
+    ] {
+        let file = Path::new(file);
+        let command = folder_command(file, file.parent().unwrap()).unwrap();
+        assert_eq!(command.get_program(), explorer);
+        let line = format!("{command:?}");
+        assert!(
+            line.ends_with(&format!(" /select,\"{}\"", file.display())),
+            "{line}"
+        );
+    }
+    assert!(folder_command(Path::new("E:\\a\".txt"), Path::new("E:\\")).is_err());
+}
