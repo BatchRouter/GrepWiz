@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 use std::fmt::Display;
-use std::io::{self, BufWriter, Stdout, Write};
+use std::io::{self, BufWriter, IsTerminal, Stdout, Write};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Mutex;
@@ -17,6 +17,7 @@ enum Destination {
     Terminal {
         name: &'static str,
         writer: Mutex<BufWriter<Stdout>>,
+        escape_controls: bool,
     },
     #[cfg(feature = "desktop")]
     Desktop(Capture),
@@ -37,6 +38,7 @@ impl Output {
             Destination::Terminal {
                 name,
                 writer: Mutex::new(BufWriter::with_capacity(64 * 1024, io::stdout())),
+                escape_controls: io::stdout().is_terminal(),
             },
             json,
             max_matches,
@@ -97,12 +99,23 @@ impl Output {
         self.matched.store(true, Ordering::Relaxed);
     }
 
+    /// Keep searched text from driving the terminal. Redirected output is unchanged.
+    pub(crate) fn printable<'t>(&self, text: Cow<'t, str>) -> Cow<'t, str> {
+        match &self.destination {
+            Destination::Terminal {
+                escape_controls: true,
+                ..
+            } => escape_controls(text, &['\t']),
+            _ => text,
+        }
+    }
+
     pub(crate) fn write(&self, bytes: &[u8], flush: bool) {
         if self.stopped() || bytes.is_empty() {
             return;
         }
         let (name, writer) = match &self.destination {
-            Destination::Terminal { name, writer } => (name, writer),
+            Destination::Terminal { name, writer, .. } => (name, writer),
             #[cfg(feature = "desktop")]
             Destination::Desktop(_) => return,
         };
@@ -142,8 +155,15 @@ impl Output {
             self.write(&buffer, true);
         } else {
             let mut stderr = io::stderr().lock();
+            let mut path = path.map(Path::to_string_lossy);
+            let mut error = Cow::Owned(error.to_string());
+            if stderr.is_terminal() {
+                path = path.map(|path| escape_controls(path, &[]));
+                // Regex errors use several lines to point at the pattern.
+                error = escape_controls(error, &['\n', '\t']);
+            }
             match path {
-                Some(path) => writeln!(stderr, "{name}: {}: {error}", path.display()),
+                Some(path) => writeln!(stderr, "{name}: {path}: {error}"),
                 None => writeln!(stderr, "{name}: {error}"),
             }
             .ok();
@@ -152,7 +172,7 @@ impl Output {
 
     pub(crate) fn finish(self) -> ExitCode {
         match &self.destination {
-            Destination::Terminal { name, writer } => {
+            Destination::Terminal { name, writer, .. } => {
                 if !self.stopped()
                     && let Err(error) = writer.lock().unwrap().flush()
                 {
@@ -178,6 +198,22 @@ impl Output {
             let _ = writeln!(io::stderr().lock(), "{name}: stdout: {error}");
         }
     }
+}
+
+fn escape_controls<'t>(text: Cow<'t, str>, keep: &[char]) -> Cow<'t, str> {
+    let unsafe_char = |c: char| c.is_control() && !keep.contains(&c);
+    if !text.contains(unsafe_char) {
+        return text;
+    }
+    let mut escaped = String::with_capacity(text.len() + 16);
+    for c in text.chars() {
+        if unsafe_char(c) {
+            escaped.extend(c.escape_default());
+        } else {
+            escaped.push(c);
+        }
+    }
+    Cow::Owned(escaped)
 }
 
 pub(crate) fn json_line(buffer: &mut Vec<u8>, value: &impl Serialize) {
@@ -245,4 +281,20 @@ pub(crate) fn display_bytes(bytes: &[u8]) -> (Cow<'_, str>, Option<String>) {
     let text = String::from_utf8_lossy(bytes);
     let raw = matches!(text, Cow::Owned(_)).then(|| STANDARD.encode(bytes));
     (text, raw)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn control_characters_are_escaped_and_plain_text_is_borrowed() {
+        let plain = escape_controls("caf\u{e9}\tline".into(), &['\t']);
+        assert!(matches!(plain, Cow::Borrowed("caf\u{e9}\tline")));
+        assert_eq!(
+            escape_controls("a\u{1b}]0;x\u{7}\r\u{9b}2J\tb".into(), &['\t']),
+            "a\\u{1b}]0;x\\u{7}\\r\\u{9b}2J\tb"
+        );
+        assert_eq!(escape_controls("a\nb".into(), &[]), "a\\nb");
+    }
 }

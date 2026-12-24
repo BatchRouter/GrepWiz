@@ -282,17 +282,17 @@ impl<'a> LineSink<'a> {
             );
         } else if self.output.is_terminal() {
             let sep = if matched { ':' } else { '-' };
-            let path = self.path.display();
+            let path = self.output.printable(self.path.to_string_lossy());
             writeln!(
                 scratch.buffer,
                 "{path}{sep}{number}{sep}{}",
-                String::from_utf8_lossy(bytes)
+                self.output.printable(String::from_utf8_lossy(bytes))
             )?;
             if let Some(replacement) = replacement {
                 writeln!(
                     scratch.buffer,
                     "{path}:{number} => {}",
-                    String::from_utf8_lossy(replacement)
+                    self.output.printable(String::from_utf8_lossy(replacement))
                 )?;
             }
         }
