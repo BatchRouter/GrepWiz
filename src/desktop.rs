@@ -261,10 +261,10 @@ impl Desktop {
         }
     }
 
-    fn reveal(&mut self, ctx: &Context, parent: PathBuf) {
+    fn reveal(&mut self, ctx: &Context, file: PathBuf) {
         let result = spawn_action("grepwiz-folder", ctx, move || {
-            reveal_folder(&parent)
-                .map_err(|error| format!("Could not open {}: {error}", parent.display()))
+            reveal_folder(&file)
+                .map_err(|error| format!("Could not show {}: {error}", file.display()))
         });
         match result {
             Ok(receiver) => self.reveal = Some(receiver),
@@ -356,21 +356,25 @@ fn export_new(path: &Path, lines: &[Line]) -> io::Result<()> {
     Ok(())
 }
 
-fn reveal_folder(path: &Path) -> io::Result<()> {
-    if !path.is_dir() {
-        return Err(io::Error::other(
-            "the folder no longer exists or cannot be accessed",
-        ));
-    }
+fn reveal_folder(file: &Path) -> io::Result<()> {
+    let folder = file
+        .parent()
+        .filter(|folder| folder.is_dir())
+        .ok_or_else(|| io::Error::other("the folder no longer exists or cannot be accessed"))?;
     #[cfg(target_os = "windows")]
     let command = "explorer.exe";
     #[cfg(target_os = "macos")]
     let command = "open";
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let command = "xdg-open";
-    let status = std::process::Command::new(command)
-        .arg(absolute(path)?)
-        .status()?;
+    let mut opener = std::process::Command::new(command);
+    if cfg!(target_os = "macos") {
+        // Opening the folder would launch it if it is an application bundle.
+        opener.arg("-R").arg(absolute(file)?);
+    } else {
+        opener.arg(absolute(folder)?);
+    }
+    let status = opener.status()?;
     // Explorer can return 1 when it hands the request to an existing process.
     if status.success() || (cfg!(target_os = "windows") && status.code() == Some(1)) {
         return Ok(());
