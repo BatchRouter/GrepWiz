@@ -207,6 +207,8 @@ fn desktop_search_controls_are_visible_and_clickable_on_first_frame() {
                     if rect.fill == panel && rect.rect.contains(right_edge))
         }));
 
+        // The areas that resize the window get their real size in the first frame.
+        let _ = ctx.run_ui(input.clone(), |ui| app.show(ui));
         let _ = click(&ctx, &mut app, &input, pattern.center());
         let mut typed = input.clone();
         typed.events.push(Event::Text("needle".into()));
