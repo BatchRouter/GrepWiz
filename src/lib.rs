@@ -209,12 +209,11 @@ fn run(args: &Args, output: &Output) -> Result<(), Box<dyn std::error::Error>> {
             }
             continue;
         }
-        // A trailing separator can make symlink_metadata follow a directory link.
-        let normalized: PathBuf = path.components().collect();
-        match normalized.symlink_metadata() {
-            Ok(metadata) if metadata.is_file() => worker.explicit_file(path, stdout_file.as_ref()),
-            Ok(metadata) if metadata.is_dir() => dirs.push(normalized),
-            Ok(_) => output.error(Some(path), "expected a regular file or directory"),
+        // A link or pipe that the user names is followed, as grep does. Links
+        // found inside folders are not.
+        match path.metadata() {
+            Ok(metadata) if metadata.is_dir() => dirs.push(path.components().collect()),
+            Ok(_) => worker.explicit_file(path, stdout_file.as_ref()),
             Err(error) => output.error(Some(path), error),
         }
     }

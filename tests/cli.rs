@@ -261,7 +261,7 @@ fn null_stdin_defaults_to_the_current_directory() {
 
 #[cfg(unix)]
 #[test]
-fn traversal_skips_symlinks_and_refuses_explicit_symlink_directories() {
+fn traversal_skips_symlinks_but_follows_the_ones_named() {
     use std::os::unix::fs::symlink;
 
     let fixture = tempdir().unwrap();
@@ -278,13 +278,76 @@ fn traversal_skips_symlinks_and_refuses_explicit_symlink_directories() {
     assert_eq!(records.len(), 1);
     assert!(path_ends(&records[0], "inside.txt"));
 
+    for named in ["outside", "outside/", "outside/outside.txt"] {
+        let output = grep()
+            .args(["--json", "hello"])
+            .arg(fixture.path().join(named))
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(0), "{named}");
+        assert!(path_ends(&json(&output)[0], "outside.txt"), "{named}");
+    }
+    let link = fixture.path().join("file-link");
+    symlink(outside.path().join("outside.txt"), &link).unwrap();
+    let output = grep().args(["--json", "hello"]).arg(link).output().unwrap();
+    assert!(path_ends(&json(&output)[0], "file-link"));
+}
+
+#[cfg(unix)]
+#[test]
+fn reads_a_pipe_named_as_a_path() {
+    let output = pipe(&["--json", "hello", "/dev/stdin"], b"hello\n");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(json(&output)[0]["path"], "/dev/stdin");
+}
+
+#[test]
+fn redirected_lines_keep_bytes_that_are_not_utf8() {
+    let fixture = tempdir().unwrap();
+    fs::write(fixture.path().join("latin1.txt"), b"M\xfcnchen\n").unwrap();
     let output = grep()
-        .args(["--json", "hello"])
-        .arg(fixture.path().join("outside/"))
+        .args(["--replace", "Muc", "nchen", "latin1.txt"])
+        .current_dir(fixture.path())
         .output()
         .unwrap();
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(json(&output)[0]["type"], "error");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        output.stdout,
+        b"latin1.txt:1:M\xfcnchen\nlatin1.txt:1 => M\xfcMuc\n"
+    );
+}
+
+// The standard macOS filesystem rejects invalid UTF-8 filenames at creation.
+#[cfg(all(unix, not(target_os = "macos")))]
+#[test]
+fn redirected_paths_keep_bytes_that_are_not_utf8() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let fixture = tempdir().unwrap();
+    let name = OsStr::from_bytes(b"nonutf-\xFF");
+    fs::write(fixture.path().join(name), "hello\n").unwrap();
+    let output = grep()
+        .arg("hello")
+        .arg(name)
+        .current_dir(fixture.path())
+        .output()
+        .unwrap();
+    assert_eq!(output.stdout, b"nonutf-\xFF:1:hello\n");
+}
+
+#[test]
+fn an_unusable_ignore_rule_warns_without_failing() {
+    let fixture = tempdir().unwrap();
+    fs::write(fixture.path().join(".ignore"), "{a\n").unwrap();
+    fs::create_dir(fixture.path().join("sub")).unwrap();
+    fs::write(fixture.path().join("sub/targets.txt"), "hello\n").unwrap();
+    // The ignore file in the searched folder, then the same one above it.
+    for root in [fixture.path().to_path_buf(), fixture.path().join("sub")] {
+        let output = grep().arg("hello").arg(root).output().unwrap();
+        assert_eq!(output.status.code(), Some(0));
+        assert!(String::from_utf8_lossy(&output.stderr).contains(".ignore"));
+    }
 }
 
 // The standard macOS filesystem rejects invalid UTF-8 filenames at creation.

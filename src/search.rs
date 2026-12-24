@@ -93,8 +93,10 @@ impl<'a> Worker<'a> {
         }
         match entry {
             Ok(entry) => {
+                // Set for an ignore rule that could not be used. The search
+                // itself goes on, so it is not a failure.
                 if let Some(error) = entry.error() {
-                    self.output.error(Some(entry.path()), error);
+                    self.output.warning(entry.path(), error);
                 }
                 if entry.file_type().is_some_and(|kind| kind.is_file())
                     && let Err(error) = self.file(entry.path())
@@ -102,7 +104,11 @@ impl<'a> Worker<'a> {
                     self.output.error(Some(entry.path()), error);
                 }
             }
-            Err(error) => self.output.error(error_path(&error), &error),
+            // Ignore files above the searched folder report their rules here.
+            Err(error) => match error_path(&error) {
+                Some(path) if is_rule_error(&error) => self.output.warning(path, &error),
+                path => self.output.error(path, &error),
+            },
         }
         WalkState::Continue
     }
@@ -137,6 +143,17 @@ fn error_path(error: &ignore::Error) -> Option<&Path> {
             error_path(err)
         }
         _ => None,
+    }
+}
+
+fn is_rule_error(error: &ignore::Error) -> bool {
+    match error {
+        ignore::Error::Glob { .. } => true,
+        ignore::Error::Partial(errors) => errors.iter().all(is_rule_error),
+        ignore::Error::WithPath { err, .. }
+        | ignore::Error::WithDepth { err, .. }
+        | ignore::Error::WithLineNumber { err, .. } => is_rule_error(err),
+        _ => false,
     }
 }
 
@@ -282,18 +299,17 @@ impl<'a> LineSink<'a> {
             );
         } else if self.output.is_terminal() {
             let sep = if matched { ':' } else { '-' };
-            let path = self.output.printable(self.path.to_string_lossy());
-            writeln!(
-                scratch.buffer,
-                "{path}{sep}{number}{sep}{}",
-                self.output.printable(String::from_utf8_lossy(bytes))
-            )?;
+            let path = self.output.path_bytes(self.path);
+            let buffer = &mut scratch.buffer;
+            buffer.extend_from_slice(&path);
+            write!(buffer, "{sep}{number}{sep}")?;
+            buffer.extend_from_slice(&self.output.line_bytes(bytes));
+            buffer.push(b'\n');
             if let Some(replacement) = replacement {
-                writeln!(
-                    scratch.buffer,
-                    "{path}:{number} => {}",
-                    self.output.printable(String::from_utf8_lossy(replacement))
-                )?;
+                buffer.extend_from_slice(&path);
+                write!(buffer, ":{number} => ")?;
+                buffer.extend_from_slice(&self.output.line_bytes(replacement));
+                buffer.push(b'\n');
             }
         }
         if matched {
