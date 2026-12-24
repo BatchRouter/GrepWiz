@@ -212,7 +212,7 @@ fn run(args: &Args, output: &Output) -> Result<(), Box<dyn std::error::Error>> {
         // A link or pipe that the user names is followed, as grep does. Links
         // found inside folders are not.
         match path.metadata() {
-            Ok(metadata) if metadata.is_dir() => dirs.push(path.components().collect()),
+            Ok(metadata) if metadata.is_dir() => dirs.push(path.components().collect::<PathBuf>()),
             Ok(_) => worker.explicit_file(path, stdout_file.as_ref()),
             Err(error) => output.error(Some(path), error),
         }
