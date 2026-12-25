@@ -255,7 +255,25 @@ fn escape_controls<'t>(text: Cow<'t, str>, keep: &[char]) -> Cow<'t, str> {
 
 pub(crate) fn json_line(buffer: &mut Vec<u8>, value: &impl Serialize) {
     // These records contain only strings, integers, ranges and optional fields.
+    let start = buffer.len();
     serde_json::to_writer(&mut *buffer, value).expect("serialize line into memory");
+    // JSON leaves DEL and the C1 controls as they are, and a terminal can act on them.
+    // The escaped form decodes to the same text.
+    let text = str::from_utf8(&buffer[start..]).expect("JSON is UTF-8");
+    if text.contains(char::is_control) {
+        let escaped: String = text
+            .chars()
+            .map(|ch| {
+                if ch.is_control() {
+                    format!("\\u{:04x}", ch as u32)
+                } else {
+                    ch.to_string()
+                }
+            })
+            .collect();
+        buffer.truncate(start);
+        buffer.extend_from_slice(escaped.as_bytes());
+    }
     buffer.push(b'\n');
 }
 
@@ -333,5 +351,16 @@ mod tests {
             "a\\u{1b}]0;x\\u{7}\\r\\u{9b}2J\tb"
         );
         assert_eq!(escape_controls("a\nb".into(), &[]), "a\\nb");
+    }
+
+    #[test]
+    fn json_escapes_the_controls_a_terminal_acts_on() {
+        let name = "a\u{9b}31m\u{7f}\u{1b}é";
+        let mut buffer = b"{}\n".to_vec();
+        super::json_line(&mut buffer, &name);
+        assert_eq!(
+            String::from_utf8(buffer).unwrap(),
+            "{}\n\"a\\u009b31m\\u007f\\u001bé\"\n"
+        );
     }
 }
