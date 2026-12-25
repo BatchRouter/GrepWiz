@@ -1,0 +1,27 @@
+# What BuildWiz needs to know about GrepWiz. All settings:
+# https://github.com/BatchRouter/BuildWiz#settings
+name = "GrepWiz"
+id = "com.batchrouter.GrepWiz"
+publisher = "BatchRouter <hello@batchrouter.com>"
+publisher-url = "https://batchrouter.com"
+git-libraries = ["BatchRouter/CoreWiz"]
+commands = ["gwz"]
+window = "grepwiz-desktop"
+# StartWiz, Scoop and the install scripts know the archives by these names.
+archives = "grepwiz-{version}-{target}"
+summary = "Search file contents and preview replacements"
+description = """
+GrepWiz searches the content of files line by line and shows a preview
+of replacements before you edit, in a window or a terminal."""
+
+[linux]
+categories = "Utility;TextTools;"
+section = "utils"
+
+[windows]
+# Never change it: an update finds the installed copy by this id.
+id = "B80E57C9-F1C0-4561-B85B-8563D96A9474"
+
+[test]
+desktop-command = "gwz desktop"
+install = ["cargo test --locked --release --target {target}"]
