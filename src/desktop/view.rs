@@ -24,7 +24,7 @@ impl Desktop {
     pub(super) fn show(&mut self, root: &mut Ui) {
         let ctx = root.ctx().clone();
         self.shortcuts(&ctx);
-        Header::new(PRODUCT).show_inside(root, |bar| {
+        Header::new(PRODUCT).window().show_inside(root, |bar| {
             bar.trailing(|ui| {
                 if ui.add(Button::quiet(Icon::Settings, "Settings")).clicked() {
                     self.appearance = Some(Default::default());
@@ -403,13 +403,13 @@ impl Desktop {
         });
         let mut reveal = None;
         ui.horizontal_wrapped(|ui| {
-            if let Some(folder) = line.path.parent() {
+            if line.path.parent().is_some() {
                 let response = ui.add_enabled(
                     self.reveal.is_none(),
                     Button::quiet(Icon::Folder, "Open folder"),
                 );
                 if response.clicked() {
-                    reveal = Some(folder.to_owned());
+                    reveal = Some(line.path.clone());
                 }
             }
             if ui.add(Button::quiet(Icon::Copy, "Copy line")).clicked() {
@@ -494,8 +494,8 @@ impl Desktop {
                     }
                 }
             });
-        if let Some(parent) = reveal {
-            self.reveal(&ctx, parent);
+        if let Some(file) = reveal {
+            self.reveal(&ctx, file);
         }
     }
 

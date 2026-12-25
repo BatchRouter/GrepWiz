@@ -59,6 +59,15 @@ fn desktop_uses_the_engine_and_exports_context_and_captures() {
 
     let export = dir.path().join("matches.jsonl");
     export_new(&export, &lines).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let usual = export.with_file_name("usual");
+        std::fs::File::create(&usual).unwrap();
+        let mode = |path| std::fs::metadata(path).unwrap().permissions().mode();
+        assert_eq!(mode(&export), mode(&usual));
+        std::fs::remove_file(usual).unwrap();
+    }
     let jsonl = fs::read_to_string(&export).unwrap();
     let records: Vec<serde_json::Value> = jsonl
         .lines()
@@ -198,6 +207,8 @@ fn desktop_search_controls_are_visible_and_clickable_on_first_frame() {
                     if rect.fill == panel && rect.rect.contains(right_edge))
         }));
 
+        // The areas that resize the window get their real size in the first frame.
+        let _ = ctx.run_ui(input.clone(), |ui| app.show(ui));
         let _ = click(&ctx, &mut app, &input, pattern.center());
         let mut typed = input.clone();
         typed.events.push(Event::Text("needle".into()));
@@ -218,4 +229,66 @@ fn desktop_search_controls_are_visible_and_clickable_on_first_frame() {
         let _ = click(&ctx, &mut app, &input, location.center());
         assert!(app.roots_open);
     }
+}
+
+#[cfg(windows)]
+#[test]
+fn explorer_selects_a_quoted_file_and_comes_from_the_windows_directory() {
+    use std::path::Path;
+
+    use super::{explorer_path, folder_command};
+
+    let explorer = explorer_path().unwrap();
+    assert!(explorer.is_absolute() && explorer.is_file());
+
+    for file in [
+        r"E:\photos,/root,C:\notes.txt",
+        r"E:\a b, c\notes.txt",
+        r"E:\notes.txt",
+    ] {
+        let file = Path::new(file);
+        let command = folder_command(file, file.parent().unwrap()).unwrap();
+        assert_eq!(command.get_program(), explorer);
+        let line = format!("{command:?}");
+        assert!(
+            line.ends_with(&format!(" /select,\"{}\"", file.display())),
+            "{line}"
+        );
+    }
+    assert!(folder_command(Path::new("E:\\a\".txt"), Path::new("E:\\")).is_err());
+}
+
+/// Opens Explorer windows, so it only runs in CI.
+#[cfg(windows)]
+#[test]
+fn explorer_shows_the_folder_of_the_file() {
+    if std::env::var_os("CI").is_none() {
+        return;
+    }
+    let root = tempdir().unwrap();
+    for name in ["photos,root", "a b, c"] {
+        let folder = root.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        let file = folder.join(format!("{name}.log"));
+        fs::write(&file, "x").unwrap();
+        super::reveal_folder(&file).unwrap();
+        let script = format!(
+            "foreach ($try in 1..40) {{ \
+               foreach ($window in (New-Object -ComObject Shell.Application).Windows()) {{ \
+                 if ((Split-Path -Leaf $window.Document.Folder.Self.Path) -eq '{name}') {{ $window.Quit(); exit 0 }} \
+               }}; Start-Sleep -Milliseconds 500 }}; \
+             (New-Object -ComObject Shell.Application).Windows() | % {{ $_.Document.Folder.Self.Path }}; exit 1"
+        );
+        let output = std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-Command", &script])
+            .output()
+            .unwrap();
+        let shown = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success(),
+            "{name} is not shown, only: {shown}"
+        );
+    }
+    // Explorer would open an unrelated folder for a file that is gone.
+    assert!(super::reveal_folder(&root.path().join("gone.log")).is_err());
 }

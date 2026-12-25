@@ -22,7 +22,7 @@ scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket
 **macOS Intel or Apple Silicon and Linux x64 · Terminal**
 
 ```sh
-installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/GrepWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.0
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/GrepWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.1
 ```
 
 <details>
@@ -32,14 +32,14 @@ Download and run the standalone Windows installer from a folder where you can sa
 
 ```powershell
 Invoke-WebRequest 'https://batchrouter.github.io/GrepWiz/install.ps1' -UseBasicParsing -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.0
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.1
 ```
 
 Add `%LOCALAPPDATA%\GrepWiz` to PATH after using the standalone Windows installer. Windows also has a GrepWiz shortcut in Start. Add `${XDG_BIN_HOME:-$HOME/.local/bin}` to `PATH` on macOS and Linux to run `gwz` by name. With Rust installed, run `cargo install --locked --path .` from a checkout to install into Cargo's binary directory.
 
 **Portable downloads**
 
-[Windows x64 ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/grepwiz-0.2.0-x86_64-pc-windows-msvc.zip) · [macOS Intel tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/grepwiz-0.2.0-x86_64-apple-darwin.tar.gz) · [macOS Apple Silicon tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/grepwiz-0.2.0-aarch64-apple-darwin.tar.gz) · [Linux x64 tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/grepwiz-0.2.0-x86_64-unknown-linux-gnu.tar.gz) · [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.0/SHA256SUMS)
+[Windows x64 ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/grepwiz-0.2.1-x86_64-pc-windows-msvc.zip) · [macOS Intel tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/grepwiz-0.2.1-x86_64-apple-darwin.tar.gz) · [macOS Apple Silicon tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/grepwiz-0.2.1-aarch64-apple-darwin.tar.gz) · [Linux x64 tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/grepwiz-0.2.1-x86_64-unknown-linux-gnu.tar.gz) · [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/SHA256SUMS)
 
 </details>
 
@@ -94,11 +94,11 @@ gwz -F --replace 'Scanner' 'Searcher' src
 ## Features
 
 - **Line search.** The default pattern syntax supports Unicode, character classes, anchors, alternatives and captures. Use `-F` for literal text and `-i` for case-insensitive search. The Rust regex engine supports single-line matches and excludes lookaround and pattern backreferences. Use `--` before a pattern that starts with `-`.
-- **Directory search.** Walks run on up to eight workers by default. `--threads N` adjusts the worker count. Directory search honors `.ignore` and Git ignore rules and skips hidden entries and symlinks by default. `--hidden` and `--no-ignore` change the first two filters. A repeatable `-g` accepts inclusion globs and `!` exclusion globs. Matching inclusion globs can select hidden or ignored paths. Explicit regular files bypass traversal filters. Omit paths to search piped standard input or the current directory.
+- **Directory search.** Walks run on up to eight workers by default. `--threads N` adjusts the worker count. Directory search honors `.ignore` and Git ignore rules and skips hidden entries and symlinks by default. `--hidden` and `--no-ignore` change the first two filters. A repeatable `-g` accepts inclusion globs and `!` exclusion globs. Matching inclusion globs can select hidden or ignored paths. Explicit files bypass traversal filters. A link or pipe that you name is followed. Omit paths to search piped standard input or the current directory.
 - **Context and limits.** `-C N`, `-B N`, and `-A N` show nearby lines once. `--max-matches N` scans sequentially and stops at the Nth matching line, across all inputs. It omits trailing context after that line. Parallel directory results can arrive in different file orders.
 - **Replacement preview.** `--replace TEMPLATE` previews all matches on each line. Regex templates support `$1`, `${name}` and `$$` for a literal dollar sign. Literal search uses the supplied replacement text verbatim.
-- **Text formats.** GrepWiz handles LF, CRLF, and final lines without a terminator. It detects UTF-8 and UTF-16 byte-order marks, then searches decoded text. It stops searching an input at its first NUL byte after decoding. The per-worker search buffer is capped at 64 MiB. A line or context window that requires a larger search buffer produces an error.
-- **Exit codes.** `0` means at least one match, `1` means no match, and `2` means an error occurred. Input errors can coexist with matches from other inputs.
+- **Text formats.** GrepWiz handles LF, CRLF, and final lines without a terminator. It detects UTF-8 and UTF-16 byte-order marks, then searches decoded text. It stops searching an input at its first NUL byte after decoding. The per-worker search buffer is capped at 64 MiB. A line or context window that requires a larger search buffer produces an error. When output goes to a terminal, control characters in paths and lines are shown as escapes such as `\u{1b}`. Redirected output keeps them, and gets the bytes of lines and paths as they are in the file and on disk, UTF-8 or not. On Windows, a path that is not valid Unicode is shown with U+FFFD.
+- **Exit codes.** `0` means at least one match, `1` means no match, and `2` means an error occurred. Input errors can coexist with matches from other inputs. A rule in an ignore file that cannot be used is reported without changing the exit code.
 
 ### JSON Lines
 
