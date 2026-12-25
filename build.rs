@@ -1,7 +1,7 @@
 fn main() {
     println!("cargo:rerun-if-changed=assets/grepwiz.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        for binary in ["gwz", "grepwiz"] {
+        for binary in ["gwz", "grepwiz", "grepwiz-desktop"] {
             winresource::WindowsResource::new()
                 .set_icon("assets/grepwiz.ico")
                 .set("CompanyName", "BatchRouter")
