@@ -1,6 +1,6 @@
 [package]
 name = "grepwiz"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 rust-version = "1.92"
 default-run = "gwz"
@@ -31,7 +31,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
 tempfile = { version = "3", optional = true }
-wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "94eb24ce4cdb07f0fa1cef0663ba0115186c63ef", optional = true }
+wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "ab0aaabb900620be6ede79d51b0ab5e8d8651d86", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", optional = true, features = ["Win32_System_SystemInformation"] }
@@ -51,4 +51,4 @@ winresource = { version = "0.1.34", default-features = false }
 
 # Keeps the scale of the screen on Linux. See third-party/README.md in CoreWiz.
 [patch.crates-io]
-winit = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "94eb24ce4cdb07f0fa1cef0663ba0115186c63ef" }
+winit = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "ab0aaabb900620be6ede79d51b0ab5e8d8651d86" }

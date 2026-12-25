@@ -22,7 +22,7 @@ scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket
 **macOS Intel or Apple Silicon and Linux x64 · Terminal**
 
 ```sh
-installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/GrepWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.1
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/GrepWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.2
 ```
 
 <details>
@@ -32,14 +32,14 @@ Download and run the standalone Windows installer from a folder where you can sa
 
 ```powershell
 Invoke-WebRequest 'https://batchrouter.github.io/GrepWiz/install.ps1' -UseBasicParsing -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.2
 ```
 
 Add `%LOCALAPPDATA%\GrepWiz` to PATH after using the standalone Windows installer. Windows also has a GrepWiz shortcut in Start. Add `${XDG_BIN_HOME:-$HOME/.local/bin}` to `PATH` on macOS and Linux to run `gwz` by name. With Rust installed, run `cargo install --locked --path .` from a checkout to install into Cargo's binary directory.
 
 **Portable downloads**
 
-[Windows x64 ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/grepwiz-0.2.1-x86_64-pc-windows-msvc.zip) · [macOS Intel tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/grepwiz-0.2.1-x86_64-apple-darwin.tar.gz) · [macOS Apple Silicon tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/grepwiz-0.2.1-aarch64-apple-darwin.tar.gz) · [Linux x64 tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/grepwiz-0.2.1-x86_64-unknown-linux-gnu.tar.gz) · [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.1/SHA256SUMS)
+[Windows x64 ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.2/grepwiz-0.2.2-x86_64-pc-windows-msvc.zip) · [macOS Intel tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.2/grepwiz-0.2.2-x86_64-apple-darwin.tar.gz) · [macOS Apple Silicon tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.2/grepwiz-0.2.2-aarch64-apple-darwin.tar.gz) · [Linux x64 tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.2/grepwiz-0.2.2-x86_64-unknown-linux-gnu.tar.gz) · [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.2.2/SHA256SUMS)
 
 </details>
 
