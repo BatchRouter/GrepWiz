@@ -129,6 +129,8 @@ cargo test --locked
 
 The release directory contains `gwz` and `grepwiz` (`.exe` on Windows). Use `cargo install --locked --path .` to install both into Cargo's binary directory or add `--no-default-features` for a terminal-only build.
 
+To see changes in the window while you write them, use [live mode](https://github.com/BatchRouter/CoreWiz/blob/dev/AI/instructions/live.md) from CoreWiz.
+
 ## The Wiz family
 
 GrepWiz searches file content. [SearchWiz](https://batchrouter.github.io/SearchWiz/) finds files and folders by name, and [McpWiz](https://batchrouter.github.io/McpWiz/) connects Wiz tools to MCP clients. Browse [StartWiz](https://batchrouter.github.io/StartWiz/), read the [suite documentation](https://batchrouter.github.io/DocWiz/), or explore the [CoreWiz developer workspace](https://github.com/BatchRouter/CoreWiz). The Wiz family is published by [BatchRouter](https://batchrouter.com).
