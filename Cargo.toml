@@ -1,6 +1,6 @@
 [package]
 name = "grepwiz"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.92"
 default-run = "gwz"
@@ -11,6 +11,11 @@ homepage = "https://batchrouter.github.io/GrepWiz/"
 readme = "README.md"
 keywords = ["grep", "search", "regex", "cli"]
 categories = ["command-line-utilities", "text-processing"]
+
+[[bin]]
+name = "grepwiz-desktop"
+path = "src/bin/grepwiz-desktop.rs"
+required-features = ["desktop"]
 
 [features]
 default = ["desktop"]
