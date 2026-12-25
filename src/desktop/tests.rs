@@ -59,6 +59,15 @@ fn desktop_uses_the_engine_and_exports_context_and_captures() {
 
     let export = dir.path().join("matches.jsonl");
     export_new(&export, &lines).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let usual = export.with_file_name("usual");
+        std::fs::File::create(&usual).unwrap();
+        let mode = |path| std::fs::metadata(path).unwrap().permissions().mode();
+        assert_eq!(mode(&export), mode(&usual));
+        std::fs::remove_file(usual).unwrap();
+    }
     let jsonl = fs::read_to_string(&export).unwrap();
     let records: Vec<serde_json::Value> = jsonl
         .lines()
@@ -198,6 +207,8 @@ fn desktop_search_controls_are_visible_and_clickable_on_first_frame() {
                     if rect.fill == panel && rect.rect.contains(right_edge))
         }));
 
+        // The areas that resize the window get their real size in the first frame.
+        let _ = ctx.run_ui(input.clone(), |ui| app.show(ui));
         let _ = click(&ctx, &mut app, &input, pattern.center());
         let mut typed = input.clone();
         typed.events.push(Event::Text("needle".into()));

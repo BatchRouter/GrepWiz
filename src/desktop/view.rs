@@ -24,7 +24,7 @@ impl Desktop {
     pub(super) fn show(&mut self, root: &mut Ui) {
         let ctx = root.ctx().clone();
         self.shortcuts(&ctx);
-        Header::new(PRODUCT).show_inside(root, |bar| {
+        Header::new(PRODUCT).window().show_inside(root, |bar| {
             bar.trailing(|ui| {
                 if ui.add(Button::quiet(Icon::Settings, "Settings")).clicked() {
                     self.appearance = Some(Default::default());

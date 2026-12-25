@@ -17,7 +17,7 @@ enum Destination {
     Terminal {
         name: &'static str,
         writer: Mutex<BufWriter<Stdout>>,
-        escape_controls: bool,
+        on_terminal: bool,
     },
     #[cfg(feature = "desktop")]
     Desktop(Capture),
@@ -38,7 +38,7 @@ impl Output {
             Destination::Terminal {
                 name,
                 writer: Mutex::new(BufWriter::with_capacity(64 * 1024, io::stdout())),
-                escape_controls: io::stdout().is_terminal(),
+                on_terminal: io::stdout().is_terminal(),
             },
             json,
             max_matches,
@@ -99,21 +99,45 @@ impl Output {
         self.matched.store(true, Ordering::Relaxed);
     }
 
-    /// Keep searched text from driving the terminal. Redirected output is unchanged.
-    pub(crate) fn printable<'t>(&self, text: Cow<'t, str>) -> Cow<'t, str> {
-        match &self.destination {
+    fn on_terminal(&self) -> bool {
+        matches!(
+            self.destination,
             Destination::Terminal {
-                escape_controls: true,
+                on_terminal: true,
                 ..
-            } => escape_controls(text, &['\t']),
-            _ => text,
+            }
+        )
+    }
+
+    /// Keep searched text from driving the terminal. Redirected output gets
+    /// the bytes as they are, so that it matches the file.
+    pub(crate) fn line_bytes<'t>(&self, bytes: &'t [u8]) -> Cow<'t, [u8]> {
+        if !self.on_terminal() {
+            return Cow::Borrowed(bytes);
         }
+        match escape_controls(String::from_utf8_lossy(bytes), &['\t']) {
+            Cow::Borrowed(text) => Cow::Borrowed(text.as_bytes()),
+            Cow::Owned(text) => Cow::Owned(text.into_bytes()),
+        }
+    }
+
+    /// The same for a path, so that a piped name can still be opened.
+    pub(crate) fn path_bytes<'t>(&self, path: &'t Path) -> Cow<'t, [u8]> {
+        // Windows names are UTF-16, which has bytes to give only when it is
+        // valid Unicode.
+        if cfg!(windows) && path.to_str().is_none() {
+            let text = path.to_string_lossy();
+            return Cow::Owned(self.line_bytes(text.as_bytes()).into_owned());
+        }
+        self.line_bytes(path.as_os_str().as_encoded_bytes())
     }
 
     pub(crate) fn write(&self, bytes: &[u8], flush: bool) {
         if self.stopped() || bytes.is_empty() {
             return;
         }
+        // A person watching sees each file's matches without waiting for the rest.
+        let flush = flush || self.on_terminal();
         let (name, writer) = match &self.destination {
             Destination::Terminal { name, writer, .. } => (name, writer),
             #[cfg(feature = "desktop")]
@@ -141,6 +165,15 @@ impl Output {
         }
     }
 
+    /// Reports a problem that leaves the search result as good as it was.
+    pub(crate) fn warning(&self, path: &Path, error: impl Display) {
+        match &self.destination {
+            Destination::Terminal { name, .. } => diagnostic(name, Some(path), error),
+            #[cfg(feature = "desktop")]
+            Destination::Desktop(capture) => capture.error(Some(path), error),
+        }
+    }
+
     fn terminal_error(&self, name: &str, path: Option<&Path>, error: impl Display) {
         if self.json {
             let mut buffer = Vec::new();
@@ -154,19 +187,7 @@ impl Output {
             );
             self.write(&buffer, true);
         } else {
-            let mut stderr = io::stderr().lock();
-            let mut path = path.map(Path::to_string_lossy);
-            let mut error = Cow::Owned(error.to_string());
-            if stderr.is_terminal() {
-                path = path.map(|path| escape_controls(path, &[]));
-                // Regex errors use several lines to point at the pattern.
-                error = escape_controls(error, &['\n', '\t']);
-            }
-            match path {
-                Some(path) => writeln!(stderr, "{name}: {path}: {error}"),
-                None => writeln!(stderr, "{name}: {error}"),
-            }
-            .ok();
+            diagnostic(name, path, error);
         }
     }
 
@@ -198,6 +219,22 @@ impl Output {
             let _ = writeln!(io::stderr().lock(), "{name}: stdout: {error}");
         }
     }
+}
+
+fn diagnostic(name: &str, path: Option<&Path>, error: impl Display) {
+    let mut stderr = io::stderr().lock();
+    let mut path = path.map(Path::to_string_lossy);
+    let mut error = Cow::Owned(error.to_string());
+    if stderr.is_terminal() {
+        path = path.map(|path| escape_controls(path, &[]));
+        // Regex errors use several lines to point at the pattern.
+        error = escape_controls(error, &['\n', '\t']);
+    }
+    match path {
+        Some(path) => writeln!(stderr, "{name}: {path}: {error}"),
+        None => writeln!(stderr, "{name}: {error}"),
+    }
+    .ok();
 }
 
 fn escape_controls<'t>(text: Cow<'t, str>, keep: &[char]) -> Cow<'t, str> {
