@@ -21,9 +21,9 @@ use crate::{Args, output::Output, run};
 const PRODUCT: Product = Product::GrepWiz;
 const MAX_TEMPLATE_BYTES: usize = 1_024;
 
-pub(crate) fn launch(paths: Vec<PathBuf>) -> eframe::Result<()> {
+pub(crate) fn launch(paths: Vec<PathBuf>) -> Result<(), String> {
     let icon: &[u8; 64 * 64 * 4] = include_bytes!("../assets/grepwiz.rgba");
-    eframe::run_native(
+    wiz_ui::start::run(
         "GrepWiz",
         eframe::NativeOptions {
             viewport: wiz_ui::frameless(egui::ViewportBuilder::default())
