@@ -261,16 +261,7 @@ pub(crate) fn json_line(buffer: &mut Vec<u8>, value: &impl Serialize) {
     // The escaped form decodes to the same text.
     let text = str::from_utf8(&buffer[start..]).expect("JSON is UTF-8");
     if text.contains(char::is_control) {
-        let escaped: String = text
-            .chars()
-            .map(|ch| {
-                if ch.is_control() {
-                    format!("\\u{:04x}", ch as u32)
-                } else {
-                    ch.to_string()
-                }
-            })
-            .collect();
+        let escaped = wiz_base::json_text::escape_controls(text.to_owned());
         buffer.truncate(start);
         buffer.extend_from_slice(escaped.as_bytes());
     }
