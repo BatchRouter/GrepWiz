@@ -19,7 +19,7 @@ required-features = ["desktop"]
 
 [features]
 default = ["desktop"]
-desktop = ["dep:eframe", "dep:rfd", "dep:tempfile", "dep:windows-sys", "dep:wiz-ui"]
+desktop = ["dep:eframe", "dep:rfd", "dep:wiz-ui"]
 
 [dependencies]
 base64 = "0.22.1"
@@ -35,11 +35,8 @@ same-file = "1.0.6"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-tempfile = { version = "3", optional = true }
-wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "ab0aaabb900620be6ede79d51b0ab5e8d8651d86", optional = true }
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", optional = true, features = ["Win32_System_SystemInformation"] }
+wiz-base = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "11f8056e75755732e04341b75e6b49dd59f92f39" }
+wiz-ui = { git = "https://github.com/BatchRouter/DesignWiz.git", rev = "b00504cd3deda33c8efdb2a5f45af72f492a37a1", features = ["window"], optional = true }
 
 [profile.release]
 lto = "thin"
@@ -54,6 +51,6 @@ tempfile = "3"
 [build-dependencies]
 winresource = { version = "0.1.34", default-features = false }
 
-# Keeps the scale of the screen on Linux. See third-party/README.md in CoreWiz.
+# Keeps the scale of the screen on Linux. See third-party/README.md in DesignWiz.
 [patch.crates-io]
-winit = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "ab0aaabb900620be6ede79d51b0ab5e8d8651d86" }
+winit = { git = "https://github.com/BatchRouter/DesignWiz.git", rev = "b00504cd3deda33c8efdb2a5f45af72f492a37a1" }
