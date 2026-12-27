@@ -5,8 +5,8 @@ use eframe::egui::{
     self, Align, Context, FontId, Key, KeyboardShortcut, Layout, Modifiers, RichText, Ui,
     text::{LayoutJob, TextFormat},
 };
-use wiz_ui::settings::{SettingsPage, settings_card, settings_view};
-use wiz_ui::{Button, Header, Icon, fonts};
+use wiz_ui::settings::{SettingsPage, SettingsWindow, palette_card, settings_view};
+use wiz_ui::{Button, Empty, Header, Icon, Notice, SearchField, fonts};
 
 use super::{Desktop, PRODUCT};
 
@@ -81,9 +81,6 @@ impl Desktop {
             return;
         }
 
-        if consume(ctx, Modifiers::COMMAND, Key::F) {
-            self.focus_pattern = true;
-        }
         if consume(ctx, Modifiers::COMMAND, Key::Comma) {
             self.appearance = Some(Default::default());
         }
@@ -107,16 +104,17 @@ impl Desktop {
         let running = self.search.is_some();
         let query = ui
             .horizontal(|ui| {
+                let hint = if self.form.literal {
+                    "Text to find"
+                } else {
+                    "Regular expression"
+                };
                 let response = ui
                     .add(
-                        wiz_ui::text_edit(ui, &mut self.form.pattern)
+                        SearchField::new(&mut self.form.pattern, hint)
                             .id(egui::Id::new(PATTERN))
-                            .desired_width((ui.available_width() - 112.0).max(100.0))
-                            .hint_text(if self.form.literal {
-                                "Text to find"
-                            } else {
-                                "Regular expression"
-                            }),
+                            .width((ui.available_width() - 112.0).max(100.0))
+                            .shortcut(),
                     )
                     .labelled_by(label.id);
                 if self.focus_pattern {
@@ -206,10 +204,9 @@ impl Desktop {
     }
 
     fn status(&mut self, ui: &mut Ui) {
-        let palette = wiz_ui::palette(ui.ctx());
         let Some(progress) = &self.progress else {
-            if let Some((message, _)) = &self.message {
-                ui.label(RichText::new(message).color(ui.visuals().error_fg_color));
+            if let Some((message, failed)) = &self.message {
+                notice(ui, message, *failed);
             } else {
                 ui.label(muted(ui, "Choose search locations and enter a pattern."));
             }
@@ -255,17 +252,13 @@ impl Desktop {
             wiz_ui::activity_bar(ui);
         }
         if limited {
-            ui.label(muted(
-                ui,
+            let _ = Notice::warning(
                 "These results are partial. Narrow the search with a smaller location or a filter.",
-            ));
+            )
+            .show(ui);
         }
         if let Some((message, failed)) = &self.message {
-            ui.label(RichText::new(message).color(if *failed {
-                ui.visuals().error_fg_color
-            } else {
-                palette.text
-            }));
+            notice(ui, message, *failed);
         } else if let Some(first) = self.errors.first() {
             ui.add(
                 egui::Label::new(RichText::new(first).color(ui.visuals().error_fg_color))
@@ -308,14 +301,20 @@ impl Desktop {
         });
         ui.separator();
         if self.rows.is_empty() {
-            let empty = if self.search.is_some() {
-                "Looking for matching lines…"
+            // The long one is split: as one title it would be cut beside the line detail.
+            let (title, sentence) = if self.search.is_some() {
+                ("Looking for matching lines…", "")
             } else if self.query.is_some() {
-                "No matching lines to display."
+                ("No matching lines to display.", "")
             } else {
-                "Matching lines and their locations appear here."
+                ("Matching lines", "and their locations appear here.")
             };
-            ui.label(muted(ui, empty));
+            // A low window has no room for the empty page, only for its words.
+            if ui.available_height() < 110.0 {
+                ui.label(muted(ui, format!("{title} {sentence}")));
+            } else {
+                let _ = Empty::new(Icon::Search, title, sentence).show(ui);
+            }
             return;
         }
 
@@ -387,8 +386,12 @@ impl Desktop {
 
     fn detail(&mut self, ui: &mut Ui) {
         let Some(line) = self.selected.and_then(|index| self.rows.get(index)) else {
-            ui.label(fonts::weight(ui.ctx(), "Line detail", fonts::LABEL).size(17.0));
-            ui.label(muted(ui, "Select a result to inspect it here."));
+            let _ = Empty::new(
+                Icon::File,
+                "Line detail",
+                "Select a result to inspect it here.",
+            )
+            .show(ui);
             return;
         };
         let palette = wiz_ui::palette(ui.ctx());
@@ -634,52 +637,24 @@ impl Desktop {
         let Some(mut navigation) = self.appearance.take() else {
             return;
         };
-        let open = modal(ctx, "grepwiz-settings", "Settings", |ui| {
+        let close = SettingsWindow::new().show(ctx, |ui| {
             settings_view(ui, &mut navigation, &APPEARANCE, |ui, _| {
-                settings_card(
-                    ui,
-                    "Palette",
-                    Some("This palette applies across Wiz apps."),
-                    |ui| {
-                        let current = wiz_ui::theme::selected(ctx);
-                        let mut selected = current;
-                        egui::ComboBox::from_id_salt("grepwiz-palette")
-                            .selected_text(
-                                selected.map_or("Product default", wiz_ui::Product::name),
-                            )
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut selected, None, "Product default");
-                                for product in wiz_ui::Product::ALL {
-                                    ui.selectable_value(
-                                        &mut selected,
-                                        Some(product),
-                                        product.name(),
-                                    );
-                                }
-                            });
-                        if selected != current {
-                            match wiz_ui::theme::write(selected) {
-                                Ok(()) => {
-                                    self.appearance_error = None;
-                                    wiz_ui::theme::apply(ctx, PRODUCT, selected);
-                                }
-                                Err(error) => {
-                                    self.appearance_error =
-                                        Some(format!("Could not save the palette: {error}"));
-                                }
-                            }
-                        }
-                        if let Some(error) = &self.appearance_error {
-                            ui.colored_label(ui.visuals().error_fg_color, error);
-                        }
-                    },
-                );
+                palette_card(ui, PRODUCT);
             });
         });
-        if open {
+        if !close {
             self.appearance = Some(navigation);
         }
     }
+}
+
+fn notice(ui: &mut Ui, message: &str, failed: bool) {
+    let notice = if failed {
+        Notice::error(message)
+    } else {
+        Notice::success(message)
+    };
+    let _ = notice.show(ui);
 }
 
 fn consume(ctx: &Context, modifiers: Modifiers, key: Key) -> bool {
