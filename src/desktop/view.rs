@@ -301,17 +301,20 @@ impl Desktop {
         });
         ui.separator();
         if self.rows.is_empty() {
-            // The long one is split: as one title it would be cut beside the line detail.
             let (title, sentence) = if self.search.is_some() {
                 ("Looking for matching lines…", "")
             } else if self.query.is_some() {
                 ("No matching lines to display.", "")
             } else {
-                ("Matching lines", "and their locations appear here.")
+                (
+                    "No results yet",
+                    "Matching lines and their locations appear here.",
+                )
             };
             // A low window has no room for the empty page, only for its words.
             if ui.available_height() < 110.0 {
-                ui.label(muted(ui, format!("{title} {sentence}")));
+                let text = if sentence.is_empty() { title } else { sentence };
+                ui.label(muted(ui, text));
             } else {
                 let _ = Empty::new(Icon::Search, title, sentence).show(ui);
             }
@@ -374,7 +377,10 @@ impl Desktop {
                 let response = ui
                     .add_sized(
                         [ui.available_width(), ROW_HEIGHT],
-                        egui::Button::selectable(self.selected == Some(index), job).truncate(),
+                        // The empty text at the right keeps the line at the left.
+                        egui::Button::selectable(self.selected == Some(index), job)
+                            .truncate()
+                            .right_text(""),
                     )
                     .on_hover_text(line.path.display().to_string());
                 if response.clicked() {
