@@ -134,7 +134,6 @@ struct Desktop {
     filters_open: bool,
     errors_open: bool,
     appearance: Option<wiz_ui::settings::SettingsState>,
-    appearance_error: Option<String>,
     focus_pattern: bool,
     message: Option<(String, bool)>,
     export: Option<Receiver<Result<PathBuf, String>>>,
