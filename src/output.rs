@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
+use wiz_base::terminal;
 
 #[cfg(feature = "desktop")]
 use crate::desktop::Capture;
@@ -115,7 +116,7 @@ impl Output {
         if !self.on_terminal() {
             return Cow::Borrowed(bytes);
         }
-        match escape_controls(String::from_utf8_lossy(bytes), &['\t']) {
+        match shown(String::from_utf8_lossy(bytes), &['\t']) {
             Cow::Borrowed(text) => Cow::Borrowed(text.as_bytes()),
             Cow::Owned(text) => Cow::Owned(text.into_bytes()),
         }
@@ -226,9 +227,9 @@ fn diagnostic(name: &str, path: Option<&Path>, error: impl Display) {
     let mut path = path.map(Path::to_string_lossy);
     let mut error = Cow::Owned(error.to_string());
     if stderr.is_terminal() {
-        path = path.map(|path| escape_controls(path, &[]));
+        path = path.map(|path| shown(path, &[]));
         // Regex errors use several lines to point at the pattern.
-        error = escape_controls(error, &['\n', '\t']);
+        error = shown(error, &['\n', '\t']);
     }
     match path {
         Some(path) => writeln!(stderr, "{name}: {path}: {error}"),
@@ -237,20 +238,13 @@ fn diagnostic(name: &str, path: Option<&Path>, error: impl Display) {
     .ok();
 }
 
-fn escape_controls<'t>(text: Cow<'t, str>, keep: &[char]) -> Cow<'t, str> {
-    let unsafe_char = |c: char| c.is_control() && !keep.contains(&c);
-    if !text.contains(unsafe_char) {
-        return text;
-    }
-    let mut escaped = String::with_capacity(text.len() + 16);
-    for c in text.chars() {
-        if unsafe_char(c) {
-            escaped.extend(c.escape_default());
-        } else {
-            escaped.push(c);
-        }
-    }
-    Cow::Owned(escaped)
+/// `text` as a terminal may show it, borrowed when nothing needs an escape.
+fn shown<'t>(text: Cow<'t, str>, keep: &[char]) -> Cow<'t, str> {
+    let escaped = match terminal::escape(&text, keep) {
+        Cow::Owned(escaped) => Some(escaped),
+        Cow::Borrowed(_) => None,
+    };
+    escaped.map_or(text, Cow::Owned)
 }
 
 pub(crate) fn json_line(buffer: &mut Vec<u8>, value: &impl Serialize) {
@@ -335,13 +329,14 @@ mod tests {
 
     #[test]
     fn control_characters_are_escaped_and_plain_text_is_borrowed() {
-        let plain = escape_controls("caf\u{e9}\tline".into(), &['\t']);
+        let plain = shown("caf\u{e9}\tline".into(), &['\t']);
         assert!(matches!(plain, Cow::Borrowed("caf\u{e9}\tline")));
         assert_eq!(
-            escape_controls("a\u{1b}]0;x\u{7}\r\u{9b}2J\tb".into(), &['\t']),
+            shown("a\u{1b}]0;x\u{7}\r\u{9b}2J\tb".into(), &['\t']),
             "a\\u{1b}]0;x\\u{7}\\r\\u{9b}2J\tb"
         );
-        assert_eq!(escape_controls("a\nb".into(), &[]), "a\\nb");
+        assert_eq!(shown("a\nb".into(), &[]), "a\\nb");
+        assert_eq!(shown("a\u{202e}b".into(), &[]), "a\\u{202e}b");
     }
 
     #[test]
