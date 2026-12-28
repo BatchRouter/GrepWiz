@@ -104,6 +104,8 @@ gwz -F --replace 'Scanner' 'Searcher' src
 
 ## Features
 
+In builds with DesignWiz 0.9 or later, settings groups have borders by default. To hide them in GrepWiz and other compatible Wiz apps, turn off **Show settings borders** in [ShellWiz](https://batchrouter.github.io/ShellWiz/) under **Themes**.
+
 - **Line search.** The default pattern syntax supports Unicode, character classes, anchors, alternatives and captures. Use `-F` for literal text and `-i` for case-insensitive search. The Rust regex engine supports single-line matches and excludes lookaround and pattern backreferences. Use `--` before a pattern that starts with `-`.
 - **Directory search.** Walks run on up to eight workers by default. `--threads N` adjusts the worker count. Directory search honors `.ignore` and Git ignore rules and skips hidden entries and symlinks by default. `--hidden` and `--no-ignore` change the first two filters. A repeatable `-g` accepts inclusion globs and `!` exclusion globs. Matching inclusion globs can select hidden or ignored paths. Explicit files bypass traversal filters. A link or pipe that you name is followed. Omit paths to search piped standard input or the current directory.
 - **Context and limits.** `-C N`, `-B N`, and `-A N` show nearby lines once. `--max-matches N` scans sequentially and stops at the Nth matching line, across all inputs. It omits trailing context after that line. Parallel directory results can arrive in different file orders.
