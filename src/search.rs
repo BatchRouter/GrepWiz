@@ -54,16 +54,13 @@ impl<'a> Worker<'a> {
 
     pub(crate) fn explicit_file(&mut self, path: &Path, stdout: Option<&Handle>) {
         let result = if let Some(stdout) = stdout {
-            File::open(path)
-                .and_then(Handle::from_file)
-                .and_then(|input| {
-                    if &input == stdout {
-                        self.output.input_conflict(path);
-                        return Ok(());
-                    }
+            File::open(path).and_then(Handle::from_file).map(|input| {
+                if &input == stdout {
+                    self.output.input_conflict(path);
+                } else {
                     self.reader(path, input.as_file(), false);
-                    Ok(())
-                })
+                }
+            })
         } else {
             self.file(path)
         };
