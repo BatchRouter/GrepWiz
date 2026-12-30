@@ -58,7 +58,8 @@ impl<'a> Worker<'a> {
                 .and_then(Handle::from_file)
                 .and_then(|input| {
                     if &input == stdout {
-                        return Err(io::Error::other("input is also the output file"));
+                        self.output.input_conflict(path);
+                        return Ok(());
                     }
                     self.reader(path, input.as_file(), false);
                     Ok(())

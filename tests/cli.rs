@@ -246,6 +246,57 @@ fn rejects_explicit_input_that_is_also_stdout() {
 }
 
 #[test]
+fn redirected_input_conflicts_do_not_append_matches_or_json_errors() {
+    let fixture = tempdir().unwrap();
+    let source = fixture.path().join("source.txt");
+    for stdin in [true, false] {
+        for json in [true, false] {
+            fs::write(&source, "hello\n").unwrap();
+            let append = fs::OpenOptions::new().append(true).open(&source).unwrap();
+            let mut command = grep();
+            if json {
+                command.arg("--json");
+            }
+            // Bound the old behavior too, even if a reader sees its own output.
+            command.args(["--max-matches", "2", "hello"]);
+            if stdin {
+                command.arg("-").stdin(fs::File::open(&source).unwrap());
+            } else {
+                command.arg(&source);
+            }
+            let output = command.stdout(append).output().unwrap();
+            assert_eq!(output.status.code(), Some(2));
+            assert!(
+                String::from_utf8_lossy(&output.stderr).contains("input is also the output file")
+            );
+            assert_eq!(fs::read_to_string(&source).unwrap(), "hello\n");
+        }
+    }
+}
+
+#[test]
+fn redirect_conflicts_are_checked_before_other_inputs_and_json_diagnostics() {
+    let fixture = tempdir().unwrap();
+    let source = fixture.path().join("source.txt");
+    let other = fixture.path().join("other.txt");
+    fs::write(&source, "original\n").unwrap();
+    fs::write(&other, "hello\n").unwrap();
+    for pattern in ["hello", "["] {
+        let append = fs::OpenOptions::new().append(true).open(&source).unwrap();
+        let output = grep()
+            .args(["--json", pattern])
+            .arg(&other)
+            .arg(&source)
+            .stdout(append)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("input is also the output file"));
+        assert_eq!(fs::read_to_string(&source).unwrap(), "original\n");
+    }
+}
+
+#[test]
 fn null_stdin_defaults_to_the_current_directory() {
     let fixture = tempdir().unwrap();
     fs::write(fixture.path().join("source.txt"), "hello\n").unwrap();

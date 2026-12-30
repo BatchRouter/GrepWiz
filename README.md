@@ -4,11 +4,11 @@
 
 ## Install
 
-**[Download the universal installer for GrepWiz (.ewz)](https://github.com/BatchRouter/StartWiz/releases/latest/download/StartWiz-Setup.ewz)**
+**[Download the universal installer for GrepWiz (.ewz)](https://github.com/BatchRouter/GrepWiz/releases/latest/download/GrepWiz-Setup.ewz)**
 
 Windows, macOS and Linux, on x64 and ARM64.
 
-Open the file with [ExeWiz](https://batchrouter.github.io/ExeWiz/). In StartWiz, tick GrepWiz and choose Install. You can also use a native download below. [Installer SHA-256 checksums](https://github.com/BatchRouter/StartWiz/releases/latest/download/SHA256SUMS)
+Open the file with [ExeWiz](https://batchrouter.github.io/ExeWiz/). To install several apps at once, use [StoreWiz](https://batchrouter.github.io/StoreWiz/). Native downloads are also available below. [Installer SHA-256 checksums](https://github.com/BatchRouter/GrepWiz/releases/latest/download/SHA256SUMS)
 
 
 ---
@@ -86,7 +86,7 @@ Search Rust files for function declarations and emit a JSON object for each matc
 gwz --json -g '*.rs' 'fn\s+\w+' src
 ```
 
-Pipe lines into the tool or pass `-` to use standard input explicitly.
+Pipe lines into the tool or pass `-` to use standard input explicitly. Keep the output file separate from the input. If GrepWiz detects that they are the same file, it reports the conflict on standard error even with `--json`. A shell can truncate a file before GrepWiz starts when you use `>`.
 
 ```sh
 printf 'status: ready\nstatus: error\n' | gwz -F 'error' -

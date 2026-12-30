@@ -90,7 +90,7 @@
     <section class="section" id="usage" aria-labelledby="usage-title">
       <h2 id="usage-title">Search on the desktop or in the terminal</h2>
       <p>Run <code>gwz desktop .</code> to open GrepWiz in your current folder, or pick GrepWiz from the Windows Start menu after installation. Choose locations, enter a literal or regex pattern, and open a match to see its line, highlight and optional replacement preview. Cancel a long search or export the displayed results as JSON Lines.</p>
-      <p>Run <code>gwz</code> for terminal search. Existing <code>grepwiz</code> commands keep working.</p>
+      <p>Run <code>gwz -F TODO src</code> to find the literal text <code>TODO</code> in a source directory. Existing <code>grepwiz</code> commands keep working.</p>
       <figure class="terminal" style="margin-top:1.35rem;max-width:48rem" aria-label="GrepWiz finds an error and shows the previous and following log lines">
         <figcaption>Log search with one line of context</figcaption>
         <pre tabindex="0"><code><span class="prompt">$</span> gwz -F -C 1 &#x27;ERROR&#x27; logs
@@ -125,7 +125,7 @@ logs/service.log-4-INFO retry queued</code></pre>
         </article>
         <article class="feature">
           <h3>JSON Lines</h3>
-          <p>Read one object per match, context line or search error. Use --max-matches for bounded searches.</p>
+          <p>Use <code>--json</code> for structured matches and context. Redirect results to a separate file. GrepWiz reports input and output file conflicts on standard error.</p>
         </article>
       </div>
     </section>
