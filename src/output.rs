@@ -157,6 +157,17 @@ impl Output {
         }
     }
 
+    // A JSON error on stdout would itself append to the input.
+    pub(crate) fn input_conflict(&self, path: &Path) {
+        self.failed.store(true, Ordering::Relaxed);
+        let name = match &self.destination {
+            Destination::Terminal { name, .. } => name,
+            #[cfg(feature = "desktop")]
+            Destination::Desktop(_) => return,
+        };
+        diagnostic(name, Some(path), "input is also the output file");
+    }
+
     pub(crate) fn error(&self, path: Option<&Path>, error: impl Display) {
         self.failed.store(true, Ordering::Relaxed);
         match &self.destination {

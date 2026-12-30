@@ -71,7 +71,7 @@ pub(crate) struct Args {
     #[arg(long, value_name = "TEMPLATE", allow_hyphen_values = true)]
     replace: Option<String>,
 
-    /// Emit one JSON object per line
+    /// Emit one JSON object per line. Output file conflicts go to stderr
     #[arg(long)]
     json: bool,
 
@@ -165,6 +165,35 @@ fn launch_desktop(_: Vec<PathBuf>) -> ExitCode {
 }
 
 fn run(args: &Args, output: &Output) -> Result<(), Box<dyn std::error::Error>> {
+    let stdout_file = output
+        .is_terminal()
+        .then(Handle::stdout)
+        .and_then(Result::ok)
+        .filter(|handle| {
+            handle
+                .as_file()
+                .metadata()
+                .is_ok_and(|metadata| metadata.is_file())
+        });
+
+    // Check all regular inputs before writing any matches or JSON errors.
+    // Named pipes must only be opened by the reader, never by this preflight.
+    if let Some(stdout) = &stdout_file {
+        for path in &args.paths {
+            let input = if path == Path::new("-") {
+                Handle::stdin()
+            } else if path.is_file() {
+                Handle::from_path(path)
+            } else {
+                continue;
+            };
+            if input.is_ok_and(|input| &input == stdout) {
+                output.input_conflict(path);
+                return Ok(());
+            }
+        }
+    }
+
     let matcher = RegexMatcherBuilder::new()
         .case_insensitive(args.ignore_case)
         .fixed_strings(args.literal)
@@ -187,17 +216,6 @@ fn run(args: &Args, output: &Output) -> Result<(), Box<dyn std::error::Error>> {
     };
     let mut dirs = Vec::new();
     let mut stdin_searched = false;
-    let stdout_file = output
-        .is_terminal()
-        .then(Handle::stdout)
-        .and_then(Result::ok)
-        .filter(|handle| {
-            handle
-                .as_file()
-                .metadata()
-                .is_ok_and(|metadata| metadata.is_file())
-        });
-
     for path in &args.paths {
         if output.search_stopped() {
             break;
