@@ -4,11 +4,11 @@
 
 ## Install
 
-**[Download the universal installer for GrepWiz (.ewz)](https://github.com/BatchRouter/StartWiz/releases/latest/download/StartWiz-Setup.ewz)**
+**[Download the universal installer for GrepWiz (.ewz)](https://github.com/BatchRouter/GrepWiz/releases/latest/download/GrepWiz-Setup.ewz)**
 
 Windows, macOS and Linux, on x64 and ARM64.
 
-Open the file with [ExeWiz](https://batchrouter.github.io/ExeWiz/). In StartWiz, tick GrepWiz and choose Install. You can also use a native download below. [Installer SHA-256 checksums](https://github.com/BatchRouter/StartWiz/releases/latest/download/SHA256SUMS)
+Open the file with [ExeWiz](https://batchrouter.github.io/ExeWiz/). To install several apps at once, use [StoreWiz](https://batchrouter.github.io/StoreWiz/). Native downloads are also available below. [Installer SHA-256 checksums](https://github.com/BatchRouter/GrepWiz/releases/latest/download/SHA256SUMS)
 
 
 ---
@@ -22,7 +22,7 @@ scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket
 **macOS and Linux · Terminal**
 
 ```sh
-installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/GrepWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.3.3
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/GrepWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.3.4
 ```
 
 <details>
@@ -32,12 +32,12 @@ Download and run the standalone Windows installer from a folder where you can sa
 
 ```powershell
 Invoke-WebRequest 'https://batchrouter.github.io/GrepWiz/install.ps1' -UseBasicParsing -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.3.3
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.3.4
 ```
 
 Add `%LOCALAPPDATA%\GrepWiz` to PATH after using the standalone Windows installer. Windows also has a GrepWiz shortcut in Start. Add `${XDG_BIN_HOME:-$HOME/.local/bin}` to `PATH` on macOS and Linux to run `gwz` by name. With Rust installed, run `cargo install --locked --path .` from a checkout to install into Cargo's binary directory.
 
-The scripts are also in each release: [install.sh](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/install.sh) and [install.ps1](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/install.ps1).
+The scripts are also in each release: [install.sh](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/install.sh) and [install.ps1](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/install.ps1).
 
 </details>
 
@@ -45,14 +45,14 @@ The scripts are also in each release: [install.sh](https://github.com/BatchRoute
 
 | System | Installer | Without installing |
 | --- | --- | --- |
-| Every system, with [ExeWiz](https://github.com/BatchRouter/ExeWiz) | [GrepWiz-Setup.ewz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/GrepWiz-Setup.ewz) |  |
-| Windows x64 | [Setup](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-windows-x64-setup.exe) | [ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-0.3.3-x86_64-pc-windows-msvc.zip) |
-| Windows ARM64 | [Setup](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-windows-arm64-setup.exe) | [ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-0.3.3-aarch64-pc-windows-msvc.zip) |
-| macOS 11 or later | [Disk image](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-macos-universal.dmg), [Package](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-macos-universal.pkg) | [Apple silicon](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-0.3.3-aarch64-apple-darwin.tar.gz), [Intel](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-0.3.3-x86_64-apple-darwin.tar.gz) |
-| Linux x64 | [DEB](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-linux-x64.deb), [RPM](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-linux-x64.rpm) | [AppImage](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-linux-x64.AppImage), [tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-0.3.3-x86_64-unknown-linux-gnu.tar.gz) |
-| Linux ARM64 | [DEB](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-linux-arm64.deb), [RPM](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-linux-arm64.rpm) | [AppImage](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-linux-arm64.AppImage), [tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/grepwiz-0.3.3-aarch64-unknown-linux-gnu.tar.gz) |
+| Every system, with [ExeWiz](https://github.com/BatchRouter/ExeWiz) | [GrepWiz-Setup.ewz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/GrepWiz-Setup.ewz) |  |
+| Windows x64 | [Setup](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-windows-x64-setup.exe) | [ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-0.3.4-x86_64-pc-windows-msvc.zip) |
+| Windows ARM64 | [Setup](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-windows-arm64-setup.exe) | [ZIP](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-0.3.4-aarch64-pc-windows-msvc.zip) |
+| macOS 11 or later | [Disk image](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-macos-universal.dmg), [Package](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-macos-universal.pkg) | [Apple silicon](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-0.3.4-aarch64-apple-darwin.tar.gz), [Intel](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-0.3.4-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [DEB](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-linux-x64.deb), [RPM](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-linux-x64.rpm) | [AppImage](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-linux-x64.AppImage), [tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-0.3.4-x86_64-unknown-linux-gnu.tar.gz) |
+| Linux ARM64 | [DEB](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-linux-arm64.deb), [RPM](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-linux-arm64.rpm) | [AppImage](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-linux-arm64.AppImage), [tar.gz](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/grepwiz-0.3.4-aarch64-unknown-linux-gnu.tar.gz) |
 
-The Windows setup, DEB and RPM put GrepWiz in the app menu and `gwz` on your `PATH`. On macOS the disk image and the package have the app. The package also puts the commands on your `PATH`, and the archives have the commands only. [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.3/SHA256SUMS) lists the checksum of every file. The programs are not signed by Microsoft or Apple, so your system can warn when you open one. On Linux you need glibc 2.35 or later and OpenGL.
+The Windows setup, DEB and RPM put GrepWiz in the app menu and `gwz` on your `PATH`. On macOS the disk image and the package have the app. The package also puts the commands on your `PATH`, and the archives have the commands only. [SHA256SUMS](https://github.com/BatchRouter/GrepWiz/releases/download/v0.3.4/SHA256SUMS) lists the checksum of every file. The programs are not signed by Microsoft or Apple, so your system can warn when you open one. On Linux you need glibc 2.35 or later and OpenGL.
 
 [Website](https://batchrouter.github.io/GrepWiz/) · [Downloads](https://github.com/BatchRouter/GrepWiz/releases) · [Docs](https://batchrouter.github.io/DocWiz/grepwiz/) · [Contribute](CONTRIBUTING.md)
 
@@ -86,7 +86,7 @@ Search Rust files for function declarations and emit a JSON object for each matc
 gwz --json -g '*.rs' 'fn\s+\w+' src
 ```
 
-Pipe lines into the tool or pass `-` to use standard input explicitly.
+Pipe lines into the tool or pass `-` to use standard input explicitly. Keep the output file separate from the input. If GrepWiz detects that they are the same file, it reports the conflict on standard error even with `--json`. A shell can truncate a file before GrepWiz starts when you use `>`.
 
 ```sh
 printf 'status: ready\nstatus: error\n' | gwz -F 'error' -
